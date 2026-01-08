@@ -1,0 +1,609 @@
+/**
+ * Database Types for LemonPay Microservice
+ *
+ * This file contains TypeScript types matching the Supabase database schema.
+ * These types are auto-generated from the migration file and should be kept in sync.
+ */
+
+// ============================================================================
+// Common Types
+// ============================================================================
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      projects: {
+        Row: Project;
+        Insert: ProjectInsert;
+        Update: ProjectUpdate;
+        Relationships: [
+          { foreignKeyName: 'api_keys_project_id_fkey'; columns: ['project_id']; referencedRelation: 'api_keys' },
+          { foreignKeyName: 'products_project_id_fkey'; columns: ['project_id']; referencedRelation: 'products' },
+          { foreignKeyName: 'customers_project_id_fkey'; columns: ['project_id']; referencedRelation: 'customers' },
+          { foreignKeyName: 'transactions_project_id_fkey'; columns: ['project_id']; referencedRelation: 'transactions' },
+          { foreignKeyName: 'subscriptions_project_id_fkey'; columns: ['project_id']; referencedRelation: 'subscriptions' },
+          { foreignKeyName: 'webhook_deliveries_project_id_fkey'; columns: ['project_id']; referencedRelation: 'webhook_deliveries' },
+          { foreignKeyName: 'email_logs_project_id_fkey'; columns: ['project_id']; referencedRelation: 'email_logs' },
+          { foreignKeyName: 'audit_logs_project_id_fkey'; columns: ['project_id']; referencedRelation: 'audit_logs' }
+        ];
+      };
+      api_keys: {
+        Row: ApiKey;
+        Insert: ApiKeyInsert;
+        Update: ApiKeyUpdate;
+        Relationships: [
+          { foreignKeyName: 'api_keys_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' }
+        ];
+      };
+      products: {
+        Row: Product;
+        Insert: ProductInsert;
+        Update: ProductUpdate;
+        Relationships: [
+          { foreignKeyName: 'products_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' }
+        ];
+      };
+      customers: {
+        Row: Customer;
+        Insert: CustomerInsert;
+        Update: CustomerUpdate;
+        Relationships: [
+          { foreignKeyName: 'customers_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' }
+        ];
+      };
+      transactions: {
+        Row: Transaction;
+        Insert: TransactionInsert;
+        Update: TransactionUpdate;
+        Relationships: [
+          { foreignKeyName: 'transactions_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'transactions_product_id_fkey'; columns: ['product_id']; referencedRelation: 'products' },
+          { foreignKeyName: 'transactions_customer_id_fkey'; columns: ['customer_id']; referencedRelation: 'customers' }
+        ];
+      };
+      subscriptions: {
+        Row: Subscription;
+        Insert: SubscriptionInsert;
+        Update: SubscriptionUpdate;
+        Relationships: [
+          { foreignKeyName: 'subscriptions_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'subscriptions_customer_id_fkey'; columns: ['customer_id']; referencedRelation: 'customers' },
+          { foreignKeyName: 'subscriptions_product_id_fkey'; columns: ['product_id']; referencedRelation: 'products' }
+        ];
+      };
+      idempotency_keys: {
+        Row: IdempotencyKey;
+        Insert: IdempotencyKeyInsert;
+        Update: IdempotencyKeyUpdate;
+        Relationships: [];
+      };
+      webhook_deliveries: {
+        Row: WebhookDelivery;
+        Insert: WebhookDeliveryInsert;
+        Update: WebhookDeliveryUpdate;
+        Relationships: [
+          { foreignKeyName: 'webhook_deliveries_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'webhook_deliveries_idempotency_key_fkey'; columns: ['idempotency_key']; referencedRelation: 'idempotency_keys' }
+        ];
+      };
+      email_logs: {
+        Row: EmailLog;
+        Insert: EmailLogInsert;
+        Update: EmailLogUpdate;
+        Relationships: [
+          { foreignKeyName: 'email_logs_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'email_logs_customer_id_fkey'; columns: ['customer_id']; referencedRelation: 'customers' }
+        ];
+      };
+      audit_logs: {
+        Row: AuditLog;
+        Insert: AuditLogInsert;
+        Update: AuditLogUpdate;
+        Relationships: [
+          { foreignKeyName: 'audit_logs_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' }
+        ];
+      };
+    };
+    Views: {
+      active_subscriptions_vw: {
+        Row: ActiveSubscriptionView;
+        Relationships: [];
+      };
+      recent_transactions_vw: {
+        Row: RecentTransactionView;
+        Relationships: [];
+      };
+      webhook_delivery_stats_vw: {
+        Row: WebhookDeliveryStatsView;
+        Relationships: [];
+      };
+    };
+    Functions: {
+      cleanup_expired_idempotency_keys: {
+        Args: { readonly: [] };
+        Returns: undefined;
+      };
+      update_updated_at_column: {
+        Args: { readonly: [] };
+        Returns: undefined;
+      };
+    };
+    Enums: {
+      transaction_status: 'pending' | 'paid' | 'refunded' | 'failed';
+      subscription_status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing';
+      product_type: 'one_time' | 'subscription';
+      webhook_delivery_status: 'pending' | 'delivered' | 'failed' | 'retrying';
+      email_log_status: 'pending' | 'sent' | 'delivered' | 'bounced' | 'failed';
+    };
+  };
+};
+
+// ============================================================================
+// Table Types
+// ============================================================================
+
+export interface Project {
+  id: string;
+  name: string;
+  slug: string;
+  webhook_url: string | null;
+  webhook_secret: string | null;
+  from_email: string | null;
+  emails_enabled: boolean;
+  email_settings: Json;
+  metadata: Json;
+  created_at: string;
+}
+
+export type ProjectInsert = Omit<Project, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type ProjectUpdate = Partial<ProjectInsert>;
+
+export interface ApiKey {
+  id: string;
+  project_id: string;
+  key_hash: string;
+  key_prefix: string;
+  name: string;
+  is_active: boolean;
+  last_used_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export type ApiKeyInsert = Omit<ApiKey, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type ApiKeyUpdate = Partial<ApiKeyInsert>;
+
+export interface Product {
+  id: string;
+  project_id: string;
+  ls_product_id: string;
+  ls_variant_id: string;
+  name: string;
+  type: 'one_time' | 'subscription';
+  credits_amount: number;
+  is_active: boolean;
+  metadata: Json;
+  created_at: string;
+}
+
+export type ProductInsert = Omit<Product, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type ProductUpdate = Partial<ProductInsert>;
+
+export interface Customer {
+  id: string;
+  project_id: string;
+  external_id: string | null;
+  ls_customer_id: string;
+  email: string;
+  name: string | null;
+  metadata: Json;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CustomerInsert = Omit<Customer, 'id' | 'created_at' | 'updated_at'> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type CustomerUpdate = Partial<CustomerInsert>;
+
+export interface Transaction {
+  id: string;
+  project_id: string;
+  product_id: string | null;
+  customer_id: string;
+  ls_order_id: string;
+  status: 'pending' | 'paid' | 'refunded' | 'failed';
+  amount_cents: number;
+  refunded_amount_cents: number;
+  currency: string;
+  receipt_url: string | null;
+  ls_payload: Json;
+  metadata: Json;
+  created_at: string;
+  refunded_at: string | null;
+}
+
+export type TransactionInsert = Omit<Transaction, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type TransactionUpdate = Partial<TransactionInsert>;
+
+export interface Subscription {
+  id: string;
+  project_id: string;
+  customer_id: string;
+  product_id: string | null;
+  ls_subscription_id: string;
+  status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing';
+  ls_variant_id: string;
+  cancel_at_period_end: boolean;
+  current_period_start: string | null;
+  current_period_end: string | null;
+  paused_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SubscriptionInsert = Omit<Subscription, 'id' | 'created_at' | 'updated_at'> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SubscriptionUpdate = Partial<SubscriptionInsert>;
+
+export interface IdempotencyKey {
+  id: string;
+  key: string;
+  event_type: string;
+  result: Json | null;
+  created_at: string;
+  expires_at: string;
+}
+
+export type IdempotencyKeyInsert = Omit<IdempotencyKey, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type IdempotencyKeyUpdate = Partial<IdempotencyKeyInsert>;
+
+export interface WebhookDelivery {
+  id: string;
+  project_id: string;
+  idempotency_key: string | null;
+  event_type: string;
+  payload: Json;
+  status: 'pending' | 'delivered' | 'failed' | 'retrying';
+  attempts: number;
+  max_attempts: number;
+  last_error: string | null;
+  last_status_code: number | null;
+  next_retry_at: string | null;
+  delivered_at: string | null;
+  created_at: string;
+}
+
+export type WebhookDeliveryInsert = Omit<WebhookDelivery, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type WebhookDeliveryUpdate = Partial<WebhookDeliveryInsert>;
+
+export interface EmailLog {
+  id: string;
+  project_id: string;
+  customer_id: string | null;
+  resend_id: string | null;
+  template: string;
+  to_email: string;
+  subject: string;
+  status: 'pending' | 'sent' | 'delivered' | 'bounced' | 'failed';
+  metadata: Json;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export type EmailLogInsert = Omit<EmailLog, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type EmailLogUpdate = Partial<EmailLogInsert>;
+
+export interface AuditLog {
+  id: string;
+  project_id: string;
+  actor: string;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  before_state: Json | null;
+  after_state: Json | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export type AuditLogInsert = Omit<AuditLog, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type AuditLogUpdate = Partial<AuditLogInsert>;
+
+// ============================================================================
+// View Types
+// ============================================================================
+
+export interface ActiveSubscriptionView {
+  id: string;
+  project_id: string;
+  ls_subscription_id: string;
+  status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing';
+  current_period_start: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  customer_id: string;
+  customer_email: string;
+  customer_name: string | null;
+  customer_external_id: string | null;
+  product_id: string | null;
+  product_name: string | null;
+  product_type: 'one_time' | 'subscription' | null;
+  credits_amount: number | null;
+}
+
+export interface RecentTransactionView {
+  id: string;
+  project_id: string;
+  ls_order_id: string;
+  status: 'pending' | 'paid' | 'refunded' | 'failed';
+  amount_cents: number;
+  currency: string;
+  created_at: string;
+  customer_id: string;
+  customer_email: string;
+  customer_name: string | null;
+  customer_external_id: string | null;
+  product_name: string | null;
+  product_type: 'one_time' | 'subscription' | null;
+  credits_amount: number | null;
+}
+
+export interface WebhookDeliveryStatsView {
+  project_id: string;
+  event_type: string;
+  status: 'pending' | 'delivered' | 'failed' | 'retrying';
+  count: number;
+  last_created_at: string;
+}
+
+// ============================================================================
+// Utility Types
+// ============================================================================
+
+export type Tables<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Row'];
+export type TablesInsert<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Insert'];
+export type TablesUpdate<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Update'];
+
+export type Views<T extends keyof Database['public']['Views']> = Database['public']['Views'][T]['Row'];
+
+export type Enums<T extends keyof Database['public']['Enums']> = Database['public']['Enums'][T];
+
+// ============================================================================
+// Supabase Client Types
+// ============================================================================
+
+import { SupabaseClient } from '@supabase/supabase-js';
+
+export type DatabaseClient = SupabaseClient<Database>;
+
+// ============================================================================
+// Row Level Security Types
+// ============================================================================
+
+export interface JwtClaims {
+  api_key_hash?: string;
+  role: 'service_role' | 'authenticated';
+}
+
+// ============================================================================
+// Common Query Types
+// ============================================================================
+
+export interface PaginationParams {
+  limit?: number;
+  offset?: number;
+}
+
+export interface SortingParams {
+  column: string;
+  ascending?: boolean;
+}
+
+export interface FilterParams {
+  column: string;
+  operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'like' | 'ilike' | 'in' | 'is';
+  value: unknown;
+}
+
+export interface QueryParams extends PaginationParams {
+  sort?: SortingParams;
+  filters?: FilterParams[];
+}
+
+// ============================================================================
+// Webhook Event Types
+// ============================================================================
+
+export type LemonSqueezyEventType =
+  | 'order_created'
+  | 'order_updated'
+  | 'order_refunded'
+  | 'order_cancelled'
+  | 'subscription_created'
+  | 'subscription_updated'
+  | 'subscription_cancelled'
+  | 'subscription_paused'
+  | 'subscription_resumed'
+  | 'subscription_expired'
+  | 'subscription_payment_success'
+  | 'subscription_payment_failed'
+  | 'subscription_payment_recovered';
+
+export interface LemonSqueezyWebhookPayload {
+  meta: {
+    event_id: string;
+    custom_data: Record<string, unknown>;
+    test_mode: boolean;
+  };
+  data: {
+    type: string;
+    id: string;
+    attributes: Record<string, unknown>;
+    relationships: Record<string, unknown>;
+  };
+}
+
+// ============================================================================
+// API Response Types
+// ============================================================================
+
+export interface ApiResponse<T> {
+  data: T;
+  error: null;
+}
+
+export interface ApiError {
+  data: null;
+  error: {
+    message: string;
+    code?: string;
+    details?: unknown;
+  };
+}
+
+export type ApiResult<T> = ApiResponse<T> | ApiError;
+
+// ============================================================================
+// Credit System Types
+// ============================================================================
+
+export interface CreditTransaction {
+  customer_id: string;
+  amount: number;
+  type: 'purchase' | 'subscription_renewal' | 'subscription_new' | 'refund' | 'adjustment';
+  reference_id: string;
+  reference_type: 'transaction' | 'subscription' | 'manual';
+  description?: string;
+  metadata?: Json;
+}
+
+export interface CreditBalance {
+  customer_id: string;
+  total_credits: number;
+  available_credits: number;
+  pending_credits: number;
+  last_updated: string;
+}
+
+// ============================================================================
+// Email Types
+// ============================================================================
+
+export interface EmailTemplate {
+  name: string;
+  subject: string;
+  html: string;
+  text?: string;
+  variables?: Record<string, string>;
+}
+
+export interface EmailSendParams {
+  to: string;
+  template: string;
+  subject: string;
+  data?: Record<string, unknown>;
+  attachments?: Array<{
+    filename: string;
+    content: string;
+    type?: string;
+  }>;
+}
+
+// ============================================================================
+// Export All Types
+// ============================================================================
+
+export default {
+  // Tables
+  Project,
+  ApiKey,
+  Product,
+  Customer,
+  Transaction,
+  Subscription,
+  IdempotencyKey,
+  WebhookDelivery,
+  EmailLog,
+  AuditLog,
+
+  // Views
+  ActiveSubscriptionView,
+  RecentTransactionView,
+  WebhookDeliveryStatsView,
+
+  // Enums
+  TransactionStatus: {
+    PENDING: 'pending';
+    PAID: 'paid';
+    REFUNDED: 'refunded';
+    FAILED: 'failed';
+  },
+  SubscriptionStatus: {
+    ACTIVE: 'active';
+    PAST_DUE: 'past_due';
+    CANCELLED: 'cancelled';
+    UNPAID: 'unpaid';
+    PAUSED: 'paused';
+    TRIALING: 'trialing';
+  },
+  ProductType: {
+    ONE_TIME: 'one_time';
+    SUBSCRIPTION: 'subscription';
+  },
+  WebhookDeliveryStatus: {
+    PENDING: 'pending';
+    DELIVERED: 'delivered';
+    FAILED: 'failed';
+    RETRYING: 'retrying';
+  },
+  EmailLogStatus: {
+    PENDING: 'pending';
+    SENT: 'sent';
+    DELIVERED: 'delivered';
+    BOUNCED: 'bounced';
+    FAILED: 'failed';
+  },
+};

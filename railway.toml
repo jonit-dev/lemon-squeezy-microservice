@@ -1,0 +1,16 @@
+[build]
+builder = "dockerfile"
+
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 30
+restartPolicyType = "always"
+numReplicas = 1
+
+[deploy.healthcheck]
+# Check if service is healthy
+path = "/health"
+interval = "30s"
+timeout = "10s"
+startPeriod = "40s"
+retries = 3
