@@ -1,5 +1,6 @@
 import { Queue } from 'bullmq';
 import { getRedisConnectionOptions } from './connection.js';
+import { isMockMode } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 
 /**
@@ -20,17 +21,56 @@ export interface WebhookDeliveryJobData {
 export const WEBHOOK_QUEUE_NAME = 'webhook-delivery';
 
 /**
+ * Mock BullMQ Queue for development/testing
+ */
+class MockQueue<T> {
+  async add(_name: string, _data: T, _options?: any) {
+    return { id: 'mock-job-' + Date.now() } as any;
+  }
+
+  async getWaitingCount() { return 0; }
+  async getActiveCount() { return 0; }
+  async getCompletedCount() { return 0; }
+  async getFailedCount() { return 0; }
+  async getDelayedCount() { return 0; }
+
+  async getJobCounts() {
+    return {
+      waiting: 0,
+      active: 0,
+      completed: 0,
+      failed: 0,
+      delayed: 0,
+    };
+  }
+
+  on(_event: string, _callback: any) {
+    return this;
+  }
+
+  async close() {
+    // Do nothing in mock mode
+  }
+}
+
+/**
  * BullMQ queue for webhook delivery
  * Handles retry logic with exponential backoff
  */
-let webhookQueue: Queue<WebhookDeliveryJobData> | null = null;
+let webhookQueue: Queue<WebhookDeliveryJobData> | MockQueue<WebhookDeliveryJobData> | null = null;
 
-export function getWebhookQueue(): Queue<WebhookDeliveryJobData> {
+export function getWebhookQueue(): Queue<WebhookDeliveryJobData> | MockQueue<WebhookDeliveryJobData> {
   if (!webhookQueue) {
+    if (isMockMode()) {
+      webhookQueue = new MockQueue<WebhookDeliveryJobData>();
+      logger.info('Mock webhook queue initialized (no actual queueing in mock mode)');
+      return webhookQueue;
+    }
+
     const { connection } = getRedisConnectionOptions();
 
     webhookQueue = new Queue<WebhookDeliveryJobData>(WEBHOOK_QUEUE_NAME, {
-      connection,
+      connection: connection as any, // Cast to any to support both Redis and MockRedis
       defaultJobOptions: {
         attempts: 5, // Maximum 5 delivery attempts
         backoff: {
@@ -49,23 +89,23 @@ export function getWebhookQueue(): Queue<WebhookDeliveryJobData> {
     });
 
     // Handle queue events
-    webhookQueue.on('error', (error) => {
+    webhookQueue.on('error', (error: Error) => {
       logger.error('Webhook queue error:', error);
     });
 
-    webhookQueue.on('waiting', (jobId) => {
+    webhookQueue.on('waiting', (jobId: string) => {
       logger.debug('Webhook job ' + jobId + ' is waiting');
     });
 
-    webhookQueue.on('active', (job) => {
+    webhookQueue.on('active', (job: any) => {
       logger.info('Webhook job ' + job.id + ' is now active (attempt ' + (job.attemptsMade + 1) + ')');
     });
 
-    webhookQueue.on('completed', (job) => {
+    webhookQueue.on('completed', (job: any) => {
       logger.info('Webhook job ' + job.id + ' completed successfully after ' + job.attemptsMade + ' attempts');
     });
 
-    webhookQueue.on('failed', (job, error) => {
+    webhookQueue.on('failed', (job: any, error: Error) => {
       if (job) {
         logger.error('Webhook job ' + job.id + ' failed after ' + job.attemptsMade + ' attempts:', error.message);
       }
@@ -111,4 +151,12 @@ export async function closeWebhookQueue(): Promise<void> {
     webhookQueue = null;
     logger.info('Webhook delivery queue closed');
   }
+}
+
+/**
+ * Reset webhook queue singleton (for testing purposes)
+ * This allows tests to re-initialize the queue with different settings
+ */
+export function resetWebhookQueue(): void {
+  webhookQueue = null;
 }

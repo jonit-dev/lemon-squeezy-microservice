@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { getDatabase } from '../db/client.js';
+import { getSupabaseClient } from '../db/client.js';
 import { SubscriptionService } from '../services/subscriptions.js';
 import {
   subscriptionListQuerySchema,
@@ -68,7 +68,7 @@ export async function subscriptionRoutes(fastify: FastifyInstance) {
         const { customer_id, status, product_id, page, per_page } = validationResult.data;
 
         // Get subscriptions
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const subscriptionService = new SubscriptionService(db);
 
         const result = await subscriptionService.getSubscriptions(
@@ -139,7 +139,7 @@ export async function subscriptionRoutes(fastify: FastifyInstance) {
         const { immediately } = validationResult.data;
 
         // Cancel subscription
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const subscriptionService = new SubscriptionService(db);
 
         const result = await subscriptionService.cancelSubscription(
@@ -207,7 +207,7 @@ export async function subscriptionRoutes(fastify: FastifyInstance) {
         const subscriptionId = request.params.id;
 
         // Resume subscription
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const subscriptionService = new SubscriptionService(db);
 
         const result = await subscriptionService.resumeSubscription(projectId, subscriptionId);
@@ -286,7 +286,7 @@ export async function subscriptionRoutes(fastify: FastifyInstance) {
         const { resumes_at, mode } = validationResult.data;
 
         // Pause subscription
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const subscriptionService = new SubscriptionService(db);
 
         const result = await subscriptionService.pauseSubscription(
@@ -370,7 +370,7 @@ export async function subscriptionRoutes(fastify: FastifyInstance) {
         const { new_product_id, proration } = validationResult.data;
 
         // Change subscription plan
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const subscriptionService = new SubscriptionService(db);
 
         const result = await subscriptionService.changeSubscriptionPlan(

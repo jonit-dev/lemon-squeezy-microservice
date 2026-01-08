@@ -1,32 +1,46 @@
 import { z } from 'zod';
+import dotenv from 'dotenv';
 
+// Load environment variables from .env file
+// Skip dotenv in test mode when VITEST is set (tests set env vars directly)
+if (!process.env.VITEST) {
+  dotenv.config();
+}
+
+// First check if mock mode is enabled
+const useMockServices = process.env.USE_MOCK_SERVICES === 'true';
+
+// Schema that makes external services optional in mock mode
 const envSchema = z.object({
   // Environment
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.string().transform(Number).default('3000'),
 
-  // Database
-  DATABASE_URL: z.string().url(),
-  SUPABASE_URL: z.string().url(),
-  SUPABASE_ANON_KEY: z.string().min(1),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  // Mock mode flag
+  USE_MOCK_SERVICES: z.string().transform(val => val === 'true').default('false'),
 
-  // Redis
-  REDIS_URL: z.string().url(),
+  // Database (optional in mock mode)
+  DATABASE_URL: useMockServices ? z.string().url().default('postgresql://test:test@localhost:5432/test') : z.string().url(),
+  SUPABASE_URL: useMockServices ? z.string().url().default('http://localhost:54321') : z.string().url(),
+  SUPABASE_ANON_KEY: useMockServices ? z.string().min(1).default('test-anon-key') : z.string().min(1),
+  SUPABASE_SERVICE_ROLE_KEY: useMockServices ? z.string().min(1).default('test-service-role-key') : z.string().min(1),
+
+  // Redis (optional in mock mode)
+  REDIS_URL: useMockServices ? z.string().url().default('redis://localhost:6379') : z.string().url(),
   REDIS_PASSWORD: z.string().optional(),
 
-  // Lemon Squeezy
-  LS_API_KEY: z.string().min(1),
-  LS_WEBHOOK_SECRET: z.string().min(1),
-  LS_STORE_ID: z.string().min(1),
+  // Lemon Squeezy (optional in mock mode)
+  LS_API_KEY: useMockServices ? z.string().min(1).default('test-ls-api-key') : z.string().min(1),
+  LS_WEBHOOK_SECRET: useMockServices ? z.string().min(1).default('test-webhook-secret') : z.string().min(1),
+  LS_STORE_ID: useMockServices ? z.string().min(1).default('12345') : z.string().min(1),
   LS_API_URL: z.string().url().default('https://api.lemonsqueezy.com/v1'),
 
-  // Email (Resend)
-  RESEND_API_KEY: z.string().min(1),
-  DEFAULT_FROM_EMAIL: z.string().email(),
+  // Email (optional in mock mode)
+  RESEND_API_KEY: useMockServices ? z.string().min(1).default('re_test') : z.string().min(1),
+  DEFAULT_FROM_EMAIL: useMockServices ? z.string().email().default('test@test.com') : z.string().email(),
 
   // Security
-  ADMIN_API_KEY: z.string().min(1),
+  ADMIN_API_KEY: useMockServices ? z.string().min(1).default('test-admin-api-key') : z.string().min(1),
   API_KEY_HEADER: z.string().default('x-api-key'),
 
   // Logging
@@ -69,4 +83,33 @@ export function validateEnv(): Env {
   return parsed.data;
 }
 
-export const env = validateEnv();
+/**
+ * Cache for validated environment to avoid re-parsing on every access
+ * This allows tests to set environment variables before importing modules
+ */
+let cachedEnv: Env | null = null;
+
+export function getEnv(): Env {
+  if (!cachedEnv) {
+    cachedEnv = validateEnv();
+  }
+  return cachedEnv;
+}
+
+/**
+ * Reset cached environment (for testing purposes)
+ * This allows tests to change environment variables and re-validate
+ */
+export function resetEnvCache(): void {
+  cachedEnv = null;
+}
+
+// Legacy export for backward compatibility
+export const env = getEnv();
+
+/**
+ * Check if mock services are enabled
+ */
+export function isMockMode(): boolean {
+  return getEnv().USE_MOCK_SERVICES;
+}

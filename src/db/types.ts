@@ -576,34 +576,34 @@ export default {
 
   // Enums
   TransactionStatus: {
-    PENDING: 'pending';
-    PAID: 'paid';
-    REFUNDED: 'refunded';
-    FAILED: 'failed';
+    PENDING: 'pending',
+    PAID: 'paid',
+    REFUNDED: 'refunded',
+    FAILED: 'failed',
   },
   SubscriptionStatus: {
-    ACTIVE: 'active';
-    PAST_DUE: 'past_due';
-    CANCELLED: 'cancelled';
-    UNPAID: 'unpaid';
-    PAUSED: 'paused';
-    TRIALING: 'trialing';
+    ACTIVE: 'active',
+    PAST_DUE: 'past_due',
+    CANCELLED: 'cancelled',
+    UNPAID: 'unpaid',
+    PAUSED: 'paused',
+    TRIALING: 'trialing',
   },
   ProductType: {
-    ONE_TIME: 'one_time';
-    SUBSCRIPTION: 'subscription';
+    ONE_TIME: 'one_time',
+    SUBSCRIPTION: 'subscription',
   },
   WebhookDeliveryStatus: {
-    PENDING: 'pending';
-    DELIVERED: 'delivered';
-    FAILED: 'failed';
-    RETRYING: 'retrying';
+    PENDING: 'pending',
+    DELIVERED: 'delivered',
+    FAILED: 'failed',
+    RETRYING: 'retrying',
   },
   EmailLogStatus: {
-    PENDING: 'pending';
-    SENT: 'sent';
-    DELIVERED: 'delivered';
-    BOUNCED: 'bounced';
-    FAILED: 'failed';
+    PENDING: 'pending',
+    SENT: 'sent',
+    DELIVERED: 'delivered',
+    BOUNCED: 'bounced',
+    FAILED: 'failed',
   },
 };

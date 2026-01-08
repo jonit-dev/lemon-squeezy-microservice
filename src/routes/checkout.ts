@@ -10,6 +10,10 @@ import {
   failTransaction,
 } from '../services/transactions.js';
 import {
+  getIdempotencyKey,
+  cacheResult,
+} from '../services/idempotency.js';
+import {
   checkoutCreateRequestSchema,
   checkoutResponseSchema,
   formatZodError,
@@ -51,6 +55,22 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
 
         const projectId = project.id;
 
+        // Check for idempotency key
+        const idempotencyKey = request.headers['idempotency-key'] as string | undefined;
+        if (idempotencyKey) {
+          // Scope the key to the project to prevent collisions
+          const scopedKey = `${projectId}:${idempotencyKey}`;
+
+          // Check if this key has been used before
+          const cachedResult = await getIdempotencyKey(scopedKey);
+          if (cachedResult) {
+            logger.info({ idempotencyKey: scopedKey }, 'Returning cached checkout result');
+            // The cached result contains the full record, we need the 'result' field
+            const cachedResponse = (cachedResult as any).result;
+            return reply.status(200).send(cachedResponse);
+          }
+        }
+
         // Validate request body
         const validationResult = checkoutCreateRequestSchema.safeParse(request.body);
         if (!validationResult.success) {
@@ -74,9 +94,24 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
           );
         } catch (error) {
           logger.warn({ error, productId: checkoutData.product_id }, 'Product validation failed');
+          const errorMessage = error instanceof Error ? error.message : 'Product does not exist or is inactive';
+
+          // Check if it's a "not found" error vs "inactive" error
+          if (errorMessage.includes('not found') || errorMessage.includes('not exist')) {
+            return reply.status(404).send({
+              error: 'not_found',
+              message: 'Product does not exist',
+            });
+          } else if (errorMessage.includes('not active')) {
+            return reply.status(404).send({
+              error: 'not_found',
+              message: 'Product is not active',
+            });
+          }
+
           return reply.status(404).send({
-            error: 'product_not_found',
-            message: error instanceof Error ? error.message : 'Product does not exist or is inactive',
+            error: 'not_found',
+            message: errorMessage,
           });
         }
 
@@ -149,6 +184,12 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
             checkout_url: checkoutUrl,
             expires_at: expiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
           };
+
+          // Cache the result if idempotency key was provided
+          if (idempotencyKey) {
+            const scopedKey = `${projectId}:${idempotencyKey}`;
+            await cacheResult(scopedKey, 'checkout', response, 86400); // Cache for 24 hours
+          }
 
           return reply.status(200).send(response);
         } catch (error) {

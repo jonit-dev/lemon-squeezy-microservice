@@ -20,6 +20,7 @@ import {
 } from './queue/index.js';
 import { Database } from './types/database.js';
 import { authMiddleware } from './middleware/auth.js';
+import { isMockMode } from './config/env.js';
 
 // Route modules
 import { healthRoutes } from './routes/health.js';
@@ -87,6 +88,35 @@ async function createApp() {
   // Register health check routes (no authentication, no rate limiting)
   await app.register(healthRoutes, { prefix: '/' });
 
+  // Add a content type parser for webhook routes to handle non-JSON payloads
+  // This allows us to return 400 instead of 415 for malformed payloads
+  app.addContentTypeParser('text/plain', { parseAs: 'string' }, (req, body, done) => {
+    // Store the raw body for signature verification
+    (req as any).rawBody = body;
+    try {
+      // Try to parse as JSON
+      const json = JSON.parse(body as string);
+      done(null, json);
+    } catch {
+      // If not valid JSON, pass the raw string
+      done(null, body);
+    }
+  });
+
+  // Also add a content type parser for application/json to store the raw body
+  // This is needed for webhook signature verification
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
+    // Store the raw body for signature verification
+    (req as any).rawBody = body;
+    try {
+      // Parse as JSON
+      const json = JSON.parse(body as string);
+      done(null, json);
+    } catch (err) {
+      done(err as Error);
+    }
+  });
+
   // Register webhook routes (no authentication, no rate limiting - use HMAC signature)
   await registerWebhookRoutes(app as any, supabase);
 
@@ -102,45 +132,71 @@ async function createApp() {
    *
    * All routes registered AFTER this point will be rate limited
    */
+
+  // Custom error response builder for rate limit errors (extracted for reuse)
+  // Note: statusCode must be included in the response object for @fastify/rate-limit
+  const rateLimitErrorResponseBuilder = (request: any, context: any) => {
+    return {
+      statusCode: 429, // Required for @fastify/rate-limit to set the correct HTTP status
+      success: false,
+      error: {
+        code: 'RATE_LIMIT_EXCEEDED',
+        message: 'Rate limit exceeded. Please try again later.',
+      },
+      meta: {
+        requestId: request.id,
+        timestamp: new Date(),
+        rateLimit: {
+          limit: context.max || context.limit || 100, // Use max or limit from context, fallback to 100
+          reset: new Date(Date.now() + (context.ttl || 60000)),
+          retryAfter: Math.ceil((context.ttl || 60000) / 1000), // seconds until reset
+        },
+      },
+    };
+  };
+
   await app.register(rateLimit, {
     max: 100, // requests per window (per API key)
     timeWindow: '1 minute',
     cache: 10000, // number of requests to remember
-    allowList: ['127.0.0.1', '::1'], // whitelist localhost for development
-    redis: redis, // use Redis for distributed rate limiting
-    skipOnError: false, // throw error if Redis fails (fail secure)
+    allowList: isMockMode() ? [] : ['127.0.0.1', '::1'], // whitelist localhost for development only
+    // Use Redis for rate limiting only in production mode
+    // In mock mode, use in-memory rate limiting
+    ...(isMockMode() ? {} : { redis: redis as any }),
+    skipOnError: false, // Don't skip on error - let us know if there's an issue
     continueExceeding: true,
 
     // Use API key for rate limiting (per PRD requirement)
     keyGenerator: (request) => {
-      // If request has authenticated API key, use it for rate limiting
-      // This ensures rate limiting is per API key, not per IP
-      if ((request as any).project?.id) {
-        return `apikey:${(request as any).project.id}`;
+      // Extract API key from header directly (runs before auth middleware)
+      const headerKey = request.headers['x-api-key'];
+      if (headerKey && typeof headerKey === 'string') {
+        // Hash the API key to use as rate limit key
+        // This ensures rate limiting is per API key, not per IP
+        const crypto = require('crypto');
+        const hash = crypto.createHash('sha256').update(headerKey.trim()).digest('hex');
+        return `apikey:${hash}`;
       }
+
+      // Check Authorization header with Bearer token
+      const authHeader = request.headers['authorization'];
+      if (authHeader && typeof authHeader === 'string') {
+        if (authHeader.startsWith('Bearer ')) {
+          const token = authHeader.slice(7).trim();
+          const crypto = require('crypto');
+          const hash = crypto.createHash('sha256').update(token).digest('hex');
+          return `apikey:${hash}`;
+        }
+      }
+
       // Fallback to IP address for unauthenticated requests
       return request.ip;
     },
 
     // Custom error response for rate limit exceeded
-    errorResponseBuilder: (request, context) => {
-      return {
-        success: false,
-        error: {
-          code: 'RATE_LIMIT_EXCEEDED',
-          message: 'Rate limit exceeded. Please try again later.',
-        },
-        meta: {
-          requestId: request.id,
-          timestamp: new Date(),
-          rateLimit: {
-            limit: context.limit,
-            reset: new Date(Date.now() + context.ttl),
-            retryAfter: Math.ceil(context.ttl / 1000), // seconds until reset
-          },
-        },
-      };
-    },
+    errorResponseBuilder: rateLimitErrorResponseBuilder,
+    // Set the status code for rate limit errors
+    statusCode: 429,
 
     // Add rate limit headers to all responses
     addHeaders: {
@@ -208,6 +264,18 @@ async function createApp() {
 
   // Set up error handler
   app.setErrorHandler((error, request, reply) => {
+    // Check if this is a rate limit error from @fastify/rate-limit
+    // The plugin sets statusCode to 429
+    if (error.statusCode === 429) {
+      // Use the rate limit error response builder
+      const response = rateLimitErrorResponseBuilder(request, {
+        limit: 100, // default from rate limit config
+        ttl: 60000, // 1 minute in ms
+        ...error.context, // use actual context if available
+      });
+      return reply.status(429).send(response);
+    }
+
     logger.error({
       error: error.message,
       stack: error.stack,

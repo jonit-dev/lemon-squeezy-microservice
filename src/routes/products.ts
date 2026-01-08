@@ -72,6 +72,7 @@ export async function productRoutes(fastify: FastifyInstance) {
           credits_amount: product.credits_amount,
           is_active: product.is_active,
           metadata: product.metadata,
+          project_id: product.project_id,
         }));
 
         const response: ProductsListResponse = {
@@ -82,7 +83,7 @@ export async function productRoutes(fastify: FastifyInstance) {
           {
             projectId,
             count: products.length,
-            activeOnly,
+            activeOnly: active_only,
             type,
           },
           'Products listed successfully'
@@ -154,6 +155,7 @@ export async function productRoutes(fastify: FastifyInstance) {
           credits_amount: product.credits_amount,
           is_active: product.is_active,
           metadata: product.metadata,
+          project_id: product.project_id,
         };
 
         logger.info(

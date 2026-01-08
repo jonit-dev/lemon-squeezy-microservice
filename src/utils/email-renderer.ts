@@ -3,13 +3,14 @@
  * Helper functions for rendering React Email templates to HTML
  */
 
+import type { ReactElement } from 'react';
 import { render } from '@react-email/components';
 
 /**
  * Render a React Email component to HTML string
  */
 export async function renderEmailTemplate(
-  component: React.ReactElement
+  component: ReactElement
 ): Promise<string> {
   try {
     const html = await render(component);
@@ -32,7 +33,6 @@ export function validateEmailHtml(html: string): boolean {
   // Check for required HTML structure
   const hasHtmlTag = html.includes('<html');
   const hasBodyTag = html.includes('<body');
-  const hasDoctype = html.toLowerCase().includes('<!doctype');
 
   // Email should have basic structure
   return hasHtmlTag && hasBodyTag;

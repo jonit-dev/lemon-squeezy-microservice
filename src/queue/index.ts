@@ -3,6 +3,7 @@
  * Initializes BullMQ queues and workers for the application
  */
 
+import { isMockMode } from '../config/env.js';
 import { getWebhookQueue, closeWebhookQueue } from './webhook.queue.js';
 import { getWebhookWorker, closeWebhookWorker } from './webhook.worker.js';
 import { logger } from '../utils/logger.js';
@@ -10,8 +11,14 @@ import { logger } from '../utils/logger.js';
 /**
  * Initialize all queues and workers
  * Should be called on application startup
+ * Skips initialization in mock mode
  */
 export async function initializeQueues(): Promise<void> {
+  if (isMockMode()) {
+    logger.info('Mock mode: Skipping queue initialization');
+    return;
+  }
+
   try {
     logger.info('Initializing queues...');
 
@@ -35,6 +42,11 @@ export async function initializeQueues(): Promise<void> {
  * Should be called on application shutdown
  */
 export async function closeQueues(): Promise<void> {
+  if (isMockMode()) {
+    logger.info('Mock mode: Skipping queue shutdown');
+    return;
+  }
+
   try {
     logger.info('Closing queues and workers...');
 
@@ -54,8 +66,21 @@ export async function closeQueues(): Promise<void> {
 /**
  * Get queue statistics
  * Useful for monitoring and health checks
+ * Returns empty stats in mock mode
  */
 export async function getQueueStats() {
+  if (isMockMode()) {
+    return {
+      webhook: {
+        waiting: 0,
+        active: 0,
+        completed: 0,
+        failed: 0,
+        delayed: 0,
+      },
+    };
+  }
+
   const webhookQueue = getWebhookQueue();
 
   const [waiting, active, completed, failed, delayed] = await Promise.all([

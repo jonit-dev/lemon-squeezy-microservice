@@ -21,6 +21,7 @@ export type LSEventType =
 export interface LSWebhookPayload {
   meta: {
     event_id: string;
+    event_name?: string;
     custom_data?: Record<string, unknown>;
     test_mode: boolean;
   };
@@ -128,6 +129,7 @@ export interface ProcessedWebhookEvent {
  * Customer data extracted from webhook
  */
 export interface WebhookCustomerData {
+  id: string; // Internal customer UUID
   lsCustomerId: string;
   email: string;
   name: string;

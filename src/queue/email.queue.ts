@@ -1,5 +1,6 @@
 import { Queue, QueueOptions } from 'bullmq';
-import { env } from '../config/env.js';
+import { getEnv, isMockMode } from '../config/env.js';
+import { getRedisConnectionOptions } from './connection.js';
 import { logger } from '../utils/logger.js';
 
 /**
@@ -19,35 +20,89 @@ export interface EmailJobData {
 export type EmailJobName = 'send-email';
 
 /**
- * BullMQ queue options for email jobs
+ * Mock BullMQ Queue for development/testing
  */
-const queueOptions: QueueOptions = {
-  connection: env.REDIS_URL
-    ? {
-        url: env.REDIS_URL,
-      }
-    : undefined,
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: {
-      type: 'exponential',
-      delay: 2000, // Start with 2 seconds
-    },
-    removeOnComplete: {
-      age: 24 * 3600, // Keep completed jobs for 24 hours
-      count: 1000, // Keep max 1000 completed jobs
-    },
-    removeOnFail: {
-      age: 7 * 24 * 3600, // Keep failed jobs for 7 days
-      count: 5000, // Keep max 5000 failed jobs
-    },
-  },
-};
+class MockQueue<T> {
+  async add(_name: string, _data: T, _options?: any) {
+    return { id: 'mock-email-job-' + Date.now() } as any;
+  }
+
+  async getWaitingCount() { return 0; }
+  async getActiveCount() { return 0; }
+  async getCompletedCount() { return 0; }
+  async getFailedCount() { return 0; }
+  async getDelayedCount() { return 0; }
+
+  on(_event: string, _callback: any) {
+    return this;
+  }
+
+  async close() {
+    // Do nothing in mock mode
+  }
+
+  async pause() {
+    // Do nothing in mock mode
+  }
+
+  async resume() {
+    // Do nothing in mock mode
+  }
+}
 
 /**
- * Create email queue
+ * BullMQ queue options for email jobs
  */
-export const emailQueue = new Queue<EmailJobData>('emails', queueOptions);
+function getQueueOptions(): QueueOptions {
+  if (isMockMode()) {
+    return {};
+  }
+
+  const { connection } = getRedisConnectionOptions();
+
+  return {
+    connection,
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: {
+        type: 'exponential',
+        delay: 2000, // Start with 2 seconds
+      },
+      removeOnComplete: {
+        age: 24 * 3600, // Keep completed jobs for 24 hours
+        count: 1000, // Keep max 1000 completed jobs
+      },
+      removeOnFail: {
+        age: 7 * 24 * 3600, // Keep failed jobs for 7 days
+        count: 5000, // Keep max 5000 failed jobs
+      },
+    },
+  };
+}
+
+/**
+ * Email queue singleton
+ */
+let emailQueue: Queue<EmailJobData> | MockQueue<EmailJobData> | null = null;
+
+/**
+ * Get or create email queue
+ */
+export function getEmailQueue(): Queue<EmailJobData> | MockQueue<EmailJobData> {
+  if (!emailQueue) {
+    if (isMockMode()) {
+      emailQueue = new MockQueue<EmailJobData>();
+      logger.info('Mock email queue initialized (no actual queueing in mock mode)');
+      return emailQueue;
+    }
+
+    const queueOptions = getQueueOptions();
+    emailQueue = new Queue<EmailJobData>('emails', queueOptions);
+    logger.info('Email queue initialized');
+  }
+
+  return emailQueue;
+}
 
 /**
  * Add an email job to the queue
@@ -59,8 +114,9 @@ export async function addEmailJob(
     jobId?: string;
   }
 ): Promise<void> {
+  const queue = getEmailQueue();
   try {
-    await emailQueue.add('send-email', data, {
+    await queue.add('send-email', data, {
       jobId: options?.jobId,
       delay: options?.delay,
     });
@@ -101,11 +157,11 @@ export async function getEmailQueueStats(): Promise<{
   delayed: number;
 }> {
   const [waiting, active, completed, failed, delayed] = await Promise.all([
-    emailQueue.getWaitingCount(),
-    emailQueue.getActiveCount(),
-    emailQueue.getCompletedCount(),
-    emailQueue.getFailedCount(),
-    emailQueue.getDelayedCount(),
+    getEmailQueue().getWaitingCount(),
+    getEmailQueue().getActiveCount(),
+    getEmailQueue().getCompletedCount(),
+    getEmailQueue().getFailedCount(),
+    getEmailQueue().getDelayedCount(),
   ]);
 
   return {
@@ -121,8 +177,8 @@ export async function getEmailQueueStats(): Promise<{
  * Clean up the queue
  */
 export async function cleanEmailQueue(): Promise<void> {
-  await emailQueue.clean(24 * 3600 * 1000, 1000, 'completed'); // 24 hours
-  await emailQueue.clean(7 * 24 * 3600 * 1000, 5000, 'failed'); // 7 days
+  await getEmailQueue().clean(24 * 3600 * 1000, 1000, 'completed'); // 24 hours
+  await getEmailQueue().clean(7 * 24 * 3600 * 1000, 5000, 'failed'); // 7 days
   logger.info('Email queue cleaned');
 }
 
@@ -130,7 +186,7 @@ export async function cleanEmailQueue(): Promise<void> {
  * Pause the email queue
  */
 export async function pauseEmailQueue(): Promise<void> {
-  await emailQueue.pause();
+  await getEmailQueue().pause();
   logger.info('Email queue paused');
 }
 
@@ -138,7 +194,7 @@ export async function pauseEmailQueue(): Promise<void> {
  * Resume the email queue
  */
 export async function resumeEmailQueue(): Promise<void> {
-  await emailQueue.resume();
+  await getEmailQueue().resume();
   logger.info('Email queue resumed');
 }
 
@@ -146,34 +202,41 @@ export async function resumeEmailQueue(): Promise<void> {
  * Close the queue connection
  */
 export async function closeEmailQueue(): Promise<void> {
-  await emailQueue.close();
+  await getEmailQueue().close();
   logger.info('Email queue connection closed');
+}
+
+/**
+ * Reset email queue singleton (for testing purposes)
+ */
+export function resetEmailQueue(): void {
+  emailQueue = null;
 }
 
 /**
  * Observe queue events for monitoring
  */
 export function setupEmailQueueEventHandlers(): void {
-  emailQueue.on('waiting', (job) => {
+  getEmailQueue().on('waiting', (job) => {
     logger.debug('Email job waiting', { jobId: job.id });
   });
 
-  emailQueue.on('active', (job) => {
+  getEmailQueue().on('active', (job) => {
     logger.debug('Email job processing', { jobId: job.id });
   });
 
-  emailQueue.on('completed', (job) => {
+  getEmailQueue().on('completed', (job) => {
     logger.info('Email job completed', { jobId: job.id });
   });
 
-  emailQueue.on('failed', (job, err) => {
+  getEmailQueue().on('failed', (job, err) => {
     logger.error('Email job failed', {
       jobId: job?.id,
       error: err.message,
     });
   });
 
-  emailQueue.on('stalled', (job) => {
+  getEmailQueue().on('stalled', (job) => {
     logger.warn('Email job stalled', { jobId: job?.id });
   });
 }

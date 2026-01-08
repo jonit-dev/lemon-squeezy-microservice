@@ -4,17 +4,17 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    // Exclude integration tests that require real database/redis
+    include: [
+      'src/__tests__/**/*.test.ts', // Unit tests
+      'tests/integration/**/*.test.ts', // Integration tests
+    ],
     exclude: [
       '**/node_modules/**',
       '**/dist/**',
-      'tests/src/__tests__/**', // Integration tests that need real DB
-    ],
-    include: [
-      'src/__tests__/**/*.test.ts', // Unit tests
     ],
     env: {
       NODE_ENV: 'test',
+      USE_MOCK_SERVICES: 'true',
       PORT: '3000',
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/lemonpay_test',
       SUPABASE_URL: 'http://localhost:54321',
@@ -32,7 +32,9 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'dist/**', 'node_modules/**'],
+      exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'dist/**', 'node_modules/**', 'tests/**'],
     },
+    // Setup files to run before tests
+    setupFiles: [],
   },
 });

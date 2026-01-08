@@ -16,12 +16,12 @@ export const metadataSchema = z
  * Checkout creation request schema
  */
 export const checkoutCreateRequestSchema = z.object({
-  product_id: z.string().uuid('Invalid product ID format'),
+  product_id: z.string().min(1, 'Product ID is required'),
   customer_email: z.string().email('Invalid customer email'),
   customer_id: z.string().min(1, 'Customer ID is required'),
   customer_name: z.string().optional(),
-  success_url: z.string().url('Invalid success URL').optional(),
-  cancel_url: z.string().url('Invalid cancel URL').optional(),
+  success_url: z.string().url('Invalid success URL'),
+  cancel_url: z.string().url('Invalid cancel URL'),
   discount_code: z.string().optional(),
   custom_price: z
     .number()
@@ -80,6 +80,7 @@ export const productResponseSchema = z.object({
   credits_amount: z.number().nullable(),
   is_active: z.boolean(),
   metadata: z.record(z.string(), z.any()).nullable(),
+  project_id: z.string().uuid(),
 });
 
 /**

@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { getDatabase } from '../db/client.js';
+import { getSupabaseClient } from '../db/client.js';
 import { CustomerService } from '../services/customers.js';
 import { getPortalService } from '../services/portal.js';
 import { logger } from '../utils/logger.js';
@@ -46,7 +46,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
         const createIfNotFound = request.query.create_if_not_found === 'true';
 
         // Get customer
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const customerService = new CustomerService(db);
 
         let customer = await customerService.getCustomerByExternalId(projectId, externalId);
@@ -210,7 +210,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
         const externalId = request.params.external_id;
 
         // Get customer
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const customerService = new CustomerService(db);
 
         const customer = await customerService.getCustomerByExternalId(projectId, externalId);
@@ -293,7 +293,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
         const externalId = request.params.external_id;
 
         // Get customer
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const customerService = new CustomerService(db);
 
         const customer = await customerService.getCustomerByExternalId(projectId, externalId);

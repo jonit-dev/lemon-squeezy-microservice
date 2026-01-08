@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { getDatabase } from '../db/client.js';
+import { getSupabaseClient } from '../db/client.js';
 import { getRefundService } from '../services/refunds.js';
 import {
   transactionListQuerySchema,
@@ -61,7 +61,7 @@ export async function transactionRoutes(fastify: FastifyInstance) {
         const { customer_id, status, product_id, from, to, page, per_page } = validationResult.data;
 
         // Build query
-        const db = getDatabase();
+        const db = getSupabaseClient();
         let query = db
           .from('transactions')
           .select('*, customer:customers!inner(email, name), product:products!inner(name, type, credits_amount)', {
@@ -185,7 +185,7 @@ export async function transactionRoutes(fastify: FastifyInstance) {
         const { amount_cents, reason, note } = validationResult.data;
 
         // Process refund
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const refundService = getRefundService(db);
 
         const result = await refundService.processRefund(
@@ -269,7 +269,7 @@ export async function transactionRoutes(fastify: FastifyInstance) {
         const transactionId = request.params.id;
 
         // Get transaction
-        const db = getDatabase();
+        const db = getSupabaseClient();
         const { data: transaction, error } = await db
           .from('transactions')
           .select('*, customer:customers!inner(email, name), product:products!inner(name, type, credits_amount)')

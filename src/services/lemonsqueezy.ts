@@ -1,4 +1,5 @@
-import { env } from '../config/env.js';
+import { env, isMockMode } from '../config/env.js';
+import { v4 as uuidv4 } from 'uuid';
 
 /**
  * Lemon Squeezy API response types
@@ -87,11 +88,17 @@ export class LemonSqueezyClient {
 
   /**
    * Make an authenticated request to the Lemon Squeezy API
+   * In mock mode, returns appropriate mock responses for different endpoints
    */
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
+    // Handle mock mode for all API calls
+    if (isMockMode()) {
+      return this.mockRequest<T>(endpoint, options);
+    }
+
     const url = `${this.baseUrl}${endpoint}`;
 
     const headers = {
@@ -132,6 +139,86 @@ export class LemonSqueezyClient {
   }
 
   /**
+   * Generate mock responses for API requests in test mode
+   */
+  private mockRequest<T>(endpoint: string, options: RequestInit = {}): T {
+    const method = options.method || 'GET';
+
+    // Parse subscription ID from endpoint like /subscriptions/ls_sub_123
+    const subscriptionMatch = endpoint.match(/\/subscriptions\/([^/]+)/);
+    const variantMatch = endpoint.match(/\/variants\/([^/]+)/);
+
+    // Handle subscription operations
+    if (subscriptionMatch) {
+      const subscriptionId = subscriptionMatch[1];
+
+      if (method === 'DELETE') {
+        // Cancel immediately - just return success
+        return { success: true } as T;
+      }
+
+      if (method === 'PATCH') {
+        // Update subscription (cancel at period end, resume, pause, change plan)
+        const body = options.body ? JSON.parse(options.body as string) : {};
+        const attributes = body?.data?.attributes || {};
+
+        return {
+          data: {
+            id: subscriptionId,
+            type: 'subscriptions',
+            attributes: {
+              status: 'active',
+              cancelled: attributes.cancelled ?? false,
+              pause: attributes.pause || null,
+              variant_id: attributes.variant_id || 'ls_var_456',
+              price: 2999, // Mock price for plan changes
+              ...attributes,
+            },
+          },
+        } as T;
+      }
+
+      // GET subscription
+      return {
+        data: {
+          id: subscriptionId,
+          type: 'subscriptions',
+          attributes: {
+            status: 'active',
+            variant_id: 'ls_var_456',
+            cancelled: false,
+            pause: null,
+          },
+        },
+      } as T;
+    }
+
+    // Handle variant operations
+    if (variantMatch) {
+      const variantId = variantMatch[1];
+      return {
+        data: {
+          id: variantId,
+          type: 'variants',
+          attributes: {
+            price: 2999, // Mock price
+            name: 'Mock Variant',
+          },
+        },
+      } as T;
+    }
+
+    // Default mock response
+    return {
+      data: {
+        id: `mock_${uuidv4()}`,
+        type: 'unknown',
+        attributes: {},
+      },
+    } as T;
+  }
+
+  /**
    * Create a checkout session for a variant
    */
   async createCheckout(params: {
@@ -156,6 +243,53 @@ export class LemonSqueezyClient {
       quantity = 1,
       metadata = {},
     } = params;
+
+    // Return mock response in mock mode
+    if (isMockMode()) {
+      const checkoutId = `chk_${uuidv4()}`;
+      return {
+        data: {
+          id: checkoutId,
+          type: 'checkouts',
+          attributes: {
+            checkout_url: `https://mock.lemonsqueezy.com/checkout/${checkoutId}`,
+            expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            created_at: new Date().toISOString(),
+            first_order_item: {
+              variant_id: variantId,
+              quantity,
+            },
+            custom_price: customPrice || null,
+            product_options: {
+              redirect_url: successUrl || '',
+              cancel_url: cancelUrl || '',
+            },
+            checkout_options: {
+              button_color: null,
+            },
+            checkout_data: {
+              email: customerEmail || null,
+              name: customerName || null,
+              custom: metadata,
+            },
+          },
+          relationships: {
+            store: {
+              data: {
+                id: this.storeId,
+                type: 'stores',
+              },
+            },
+            variant: {
+              data: {
+                id: variantId,
+                type: 'variants',
+              },
+            },
+          },
+        },
+      };
+    }
 
     const body = {
       data: {

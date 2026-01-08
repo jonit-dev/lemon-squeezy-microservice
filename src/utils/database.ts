@@ -24,6 +24,8 @@ class InMemoryDatabase implements Database {
   public static getInstance(): InMemoryDatabase {
     if (!InMemoryDatabase.instance) {
       InMemoryDatabase.instance = new InMemoryDatabase();
+      // Auto-seed for development/testing
+      InMemoryDatabase.instance.seed();
     }
     return InMemoryDatabase.instance;
   }
@@ -53,6 +55,25 @@ class InMemoryDatabase implements Database {
     };
 
     this.projects.set(testProject.id, testProject);
+
+    // Create a test API key
+    // The plaintext key is: lp_test_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    // SHA-256 hash of this key
+    const testApiKeyHash = 'e1f9a9b9e1ac7ad5fccc1a720d6cac7e8b9beaac8b2405f2d15663a832f6322e';
+    const testApiKey: ApiKey = {
+      id: 'key_test_001',
+      projectId: 'proj_test_001',
+      name: 'Test API Key',
+      keyPrefix: 'lp_test_',
+      keyHash: testApiKeyHash,
+      lastFour: 'aaaa',
+      status: 'active',
+      createdAt: new Date('2024-01-01'),
+      updatedAt: new Date('2024-01-01'),
+    };
+
+    this.apiKeys.set(testApiKey.id, testApiKey);
+    this.keyHashToId.set(testApiKeyHash, testApiKey.id);
 
     console.log('Database seeded with sample data');
   }

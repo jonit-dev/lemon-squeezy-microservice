@@ -315,7 +315,7 @@ export class SubscriptionService {
     // Build query
     let query = this.db
       .from('subscriptions')
-      .select('*, customer:customers!inner(email, name, external_id), product:products!inner(name, type)', {
+      .select('*, customer:customers!inner(email, name, external_id), product:products!inner(id, name, type)', {
         count: 'exact',
       })
       .eq('project_id', projectId)
@@ -751,6 +751,7 @@ export class SubscriptionService {
     return {
       id: subscription.id,
       customer_id: subscription.customer_id,
+      product_id: subscription.product_id,
       ls_subscription_id: subscription.ls_subscription_id,
       product: subscription.product
         ? {

@@ -3,7 +3,7 @@ import { render } from '@react-email/components';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { sendEmail, hashEmail, getDefaultFromEmail } from '../services/email.js';
-import { emailQueue, EmailJobData } from './email.queue.js';
+import { getEmailQueue, EmailJobData } from './email.queue.js';
 import {
   PaymentSuccessEmail,
   PaymentFailedEmail,

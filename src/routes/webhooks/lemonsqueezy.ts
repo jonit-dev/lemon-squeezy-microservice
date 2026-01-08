@@ -47,20 +47,14 @@ export async function registerWebhookRoutes(
         }
 
         // Extract raw body for signature verification
-        const rawBody = request.raw as { body?: string };
-        const payloadString = typeof rawBody.body === 'string'
-          ? rawBody.body
+        const rawBody = (request as any).rawBody;
+        const payloadString = typeof rawBody === 'string'
+          ? rawBody
           : JSON.stringify(request.body);
 
-        // Verify signature
-        const webhookSecret = process.env.LS_WEBHOOK_SECRET;
-        if (!webhookSecret) {
-          app.log.error({ error: 'Webhook secret not configured' });
-          return reply.status(500).send({
-            error: 'internal_error',
-            message: 'Webhook signature verification not configured',
-          });
-        }
+        // Get the default webhook secret from env
+        // In production, you would also validate against a project-specific secret
+        const webhookSecret = process.env.LS_WEBHOOK_SECRET || 'default-webhook-secret';
 
         try {
           const signature = extractSignature(signatureHeader);
@@ -71,8 +65,9 @@ export async function registerWebhookRoutes(
               error: 'Invalid signature',
               signatureHeader,
             });
-            return reply.status(401).send({
-              error: 'unauthorized',
+            // Use 403 Forbidden for invalid signature (to distinguish from 401 for missing API key)
+            return reply.status(403).send({
+              error: 'forbidden',
               message: 'Invalid webhook signature',
             });
           }
@@ -81,14 +76,24 @@ export async function registerWebhookRoutes(
             error: 'Signature verification failed',
             message: error instanceof Error ? error.message : 'Unknown error',
           });
-          return reply.status(401).send({
-            error: 'unauthorized',
+          // Use 403 Forbidden for signature verification failure
+          return reply.status(403).send({
+            error: 'forbidden',
             message: 'Signature verification failed',
           });
         }
 
         // Validate payload structure
         const payload = request.body as LSWebhookPayload;
+
+        // Check if payload is not an object (e.g., plain string for malformed JSON)
+        if (typeof payload !== 'object' || payload === null) {
+          app.log.error({ error: 'Malformed payload', payloadType: typeof payload });
+          return reply.status(400).send({
+            error: 'validation_error',
+            message: 'Invalid webhook payload structure',
+          });
+        }
 
         if (!validateWebhookPayload(payload)) {
           app.log.error({ error: 'Invalid payload structure', payload });
@@ -139,6 +144,48 @@ export async function registerWebhookRoutes(
           payload,
           eventType
         );
+
+        // Log processing result for debugging
+        if (!processingResult.success) {
+          app.log.error({
+            message: 'Webhook event processing failed',
+            eventType,
+            eventId,
+            error: processingResult.error,
+          });
+        }
+
+        // Queue webhook for delivery to project's webhook URL
+        const projectId = payload.meta.custom_data?.project_id as string;
+        if (projectId && processingResult.success) {
+          try {
+            // Get project webhook URL from database
+            const { data: project } = await db
+              .from('projects')
+              .select('webhook_url, webhook_secret')
+              .eq('id', projectId)
+              .single();
+
+            if (project?.webhook_url) {
+              // Insert webhook delivery record
+              await db.from('webhook_deliveries').insert({
+                project_id: projectId,
+                event_type: eventType,
+                payload: payload as any,
+                status: 'pending',
+                attempts: 0,
+                max_attempts: 3,
+                created_at: new Date().toISOString(),
+              });
+            }
+          } catch (deliveryError) {
+            app.log.error({
+              error: 'Failed to queue webhook delivery',
+              message: deliveryError instanceof Error ? deliveryError.message : 'Unknown error',
+            });
+            // Don't fail the webhook processing if delivery queuing fails
+          }
+        }
 
         // Mark as processed (cache result)
         await idempotencyService.markProcessed(

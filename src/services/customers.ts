@@ -217,6 +217,7 @@ export class CustomerService {
     customer: Record<string, unknown>
   ): WebhookCustomerData {
     return {
+      id: customer.id as string,
       lsCustomerId: customer.ls_customer_id as string,
       email: customer.email as string,
       name: (customer.name as string) || '',

@@ -5,13 +5,29 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// Mock dotenv to prevent it from loading .env file during tests
+vi.mock('dotenv', () => ({
+  default: {
+    config: vi.fn(() => ({})),
+  },
+  config: vi.fn(() => ({})),
+}));
+
 describe('Environment Validation', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
     // Reset modules to ensure fresh env validation
     vi.resetModules();
-    process.env = { ...originalEnv };
+    // Re-apply dotenv mock after reset
+    vi.doMock('dotenv', () => ({
+      default: {
+        config: vi.fn(() => ({})),
+      },
+      config: vi.fn(() => ({})),
+    }));
+    // Start with a clean slate
+    process.env = {};
   });
 
   afterEach(() => {
@@ -21,8 +37,11 @@ describe('Environment Validation', () => {
   describe('Required Environment Variables', () => {
     it('should throw on missing DATABASE_URL', async () => {
       // Set all required vars except DATABASE_URL
+      // USE_MOCK_SERVICES: 'false' ensures we test real validation
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
+        // DATABASE_URL: missing
         SUPABASE_URL: 'http://localhost:54321',
         SUPABASE_ANON_KEY: 'test-key',
         SUPABASE_SERVICE_ROLE_KEY: 'test-key',
@@ -44,6 +63,7 @@ describe('Environment Validation', () => {
     it('should throw on missing LS_API_KEY', async () => {
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
         SUPABASE_ANON_KEY: 'test-key',
@@ -66,6 +86,7 @@ describe('Environment Validation', () => {
     it('should throw on missing REDIS_URL', async () => {
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
         SUPABASE_ANON_KEY: 'test-key',
@@ -88,6 +109,7 @@ describe('Environment Validation', () => {
     it('should throw on missing RESEND_API_KEY', async () => {
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
         SUPABASE_ANON_KEY: 'test-key',
@@ -112,6 +134,7 @@ describe('Environment Validation', () => {
     it('should pass with all required variables', async () => {
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
         PORT: '3000',
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
@@ -139,6 +162,7 @@ describe('Environment Validation', () => {
     it('should use default PORT if not specified', async () => {
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
         // PORT not specified - should default to 3000
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
@@ -162,6 +186,8 @@ describe('Environment Validation', () => {
     it('should use default LOG_LEVEL if not specified', async () => {
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
+        // LOG_LEVEL not specified - should default to 'info'
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
         SUPABASE_ANON_KEY: 'test-key',
@@ -186,6 +212,7 @@ describe('Environment Validation', () => {
     it('should throw on invalid NODE_ENV', async () => {
       process.env = {
         NODE_ENV: 'invalid_env',
+        USE_MOCK_SERVICES: 'false',
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
         SUPABASE_ANON_KEY: 'test-key',
@@ -208,6 +235,7 @@ describe('Environment Validation', () => {
     it('should throw on invalid email format', async () => {
       process.env = {
         NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'false',
         DATABASE_URL: 'postgresql://localhost:5432/test',
         SUPABASE_URL: 'http://localhost:54321',
         SUPABASE_ANON_KEY: 'test-key',
@@ -225,6 +253,24 @@ describe('Environment Validation', () => {
         const { validateEnv } = await import('../config/env.js');
         validateEnv();
       }).rejects.toThrow();
+    });
+  });
+
+  describe('Mock Mode', () => {
+    it('should provide defaults when USE_MOCK_SERVICES is true', async () => {
+      process.env = {
+        NODE_ENV: 'test',
+        USE_MOCK_SERVICES: 'true',
+        // Only essential vars, everything else should use defaults
+      };
+
+      const { validateEnv } = await import('../config/env.js');
+      const env = validateEnv();
+
+      // Should not throw and should have default values
+      expect(env.USE_MOCK_SERVICES).toBe(true);
+      expect(env.DATABASE_URL).toBeDefined();
+      expect(env.LS_API_KEY).toBeDefined();
     });
   });
 });

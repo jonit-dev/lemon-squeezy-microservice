@@ -6,6 +6,7 @@ import { z } from 'zod';
 export const lsWebhookPayloadSchema = z.object({
   meta: z.object({
     event_id: z.string(),
+    event_name: z.string().optional(),
     custom_data: z.record(z.unknown()).optional(),
     test_mode: z.boolean(),
   }),
@@ -103,10 +104,14 @@ export function extractEventType(payload: z.infer<typeof lsWebhookPayloadSchema>
   const meta = payload.meta;
   const data = payload.data;
 
+  // If Lemon Squeezy provides event_name, use it directly
+  if (meta.event_name) {
+    return meta.event_name;
+  }
+
   // Lemon Squeezy event types are constructed as: {resource}.{action}
   // e.g., "order.completed", "subscription.created"
   const resourceType = data.type; // 'orders' or 'subscriptions'
-  const resourceId = data.id;
 
   // For subscriptions, the event type depends on the status/attributes
   if (resourceType === 'subscriptions') {
