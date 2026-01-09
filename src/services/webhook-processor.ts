@@ -6,7 +6,9 @@ import {
 } from '../types/lemonsqueezy';
 import { CustomerService } from './customers';
 import { SubscriptionService } from './subscriptions';
+import { CreditService } from './credits.js';
 import { handleWebhookEmailNotification } from './email-notifications.js';
+import { logger } from '../utils/logger.js';
 
 /**
  * Webhook processor for handling Lemon Squeezy events
@@ -14,18 +16,21 @@ import { handleWebhookEmailNotification } from './email-notifications.js';
 export class WebhookProcessor {
   private customerService: CustomerService;
   private subscriptionService: SubscriptionService;
+  private creditService: CreditService;
 
   constructor(private db: Database) {
     this.customerService = new CustomerService(db);
     this.subscriptionService = new SubscriptionService(db);
+    this.creditService = new CreditService(db);
   }
 
   /**
    * Process order.completed event
+   * Handles both regular orders and credit pack purchases
    */
   async processOrderCompleted(
     payload: LSWebhookPayload
-  ): Promise<{ success: boolean; transactionId?: string; error?: string }> {
+  ): Promise<{ success: boolean; transactionId?: string; creditsGranted?: number; error?: string }> {
     try {
       const data = payload.data.attributes as LSOrderAttributes;
       const meta = payload.meta;
@@ -49,7 +54,7 @@ export class WebhookProcessor {
             project_id: projectId,
             customer_id: customerData.id,
             ls_order_id: data.identifier,
-            status: 'completed',
+            status: 'paid',
             amount_cents: Math.round(data.total * 100),
             refunded_amount_cents: 0,
             currency: data.currency,
@@ -70,6 +75,63 @@ export class WebhookProcessor {
         throw error;
       }
 
+      let creditsGranted: number | undefined;
+
+      // Check if this is a credit pack purchase
+      // Credits can be specified in custom_data or via product lookup
+      const creditsFromMeta = meta.custom_data?.credits_amount as number | undefined;
+      const productId = (data as any).first_order_item?.product_id || meta.custom_data?.product_id;
+
+      if (creditsFromMeta && creditsFromMeta > 0) {
+        // Credits explicitly specified in custom_data
+        try {
+          const result = await this.creditService.grantCredits({
+            projectId,
+            customerId: customerData.id,
+            amount: creditsFromMeta,
+            poolType: 'purchased',
+            source: 'credit_pack',
+            sourceId: data.identifier,
+            sourceName: 'Credit Pack Purchase',
+            idempotencyKey: `order:${data.identifier}`,
+            description: `Credit pack purchase - Order ${data.identifier}`,
+          });
+          creditsGranted = result.granted;
+          logger.info({ projectId, customerId: customerData.id, credits: creditsGranted }, 'Purchased credits granted from order');
+        } catch (creditError) {
+          // Log but don't fail the order processing
+          logger.error({ error: creditError, orderId: data.identifier }, 'Failed to grant credits for order');
+        }
+      } else if (productId) {
+        // Look up product to check if it's a credit pack
+        const { data: product } = await this.db
+          .from('products')
+          .select('is_credits_pack, credits_amount')
+          .eq('ls_product_id', String(productId))
+          .eq('project_id', projectId)
+          .single();
+
+        if (product?.is_credits_pack && product.credits_amount && product.credits_amount > 0) {
+          try {
+            const result = await this.creditService.grantCredits({
+              projectId,
+              customerId: customerData.id,
+              amount: product.credits_amount,
+              poolType: 'purchased',
+              source: 'credit_pack',
+              sourceId: data.identifier,
+              sourceName: 'Credit Pack Purchase',
+              idempotencyKey: `order:${data.identifier}`,
+              description: `Credit pack purchase - Order ${data.identifier}`,
+            });
+            creditsGranted = result.granted;
+            logger.info({ projectId, customerId: customerData.id, credits: creditsGranted }, 'Purchased credits granted from credit pack product');
+          } catch (creditError) {
+            logger.error({ error: creditError, orderId: data.identifier }, 'Failed to grant credits for credit pack');
+          }
+        }
+      }
+
       // Trigger payment success email (non-blocking)
       handleWebhookEmailNotification(payload as any, projectId).catch((emailError) => {
         console.error('Failed to send payment success email:', emailError);
@@ -78,6 +140,7 @@ export class WebhookProcessor {
       return {
         success: true,
         transactionId: transaction.id as string,
+        creditsGranted,
       };
     } catch (error) {
       return {
@@ -128,10 +191,11 @@ export class WebhookProcessor {
 
   /**
    * Process subscription.created event
+   * Also grants subscription credits if configured for the plan
    */
   async processSubscriptionCreated(
     payload: LSWebhookPayload
-  ): Promise<{ success: boolean; subscriptionId?: string; error?: string }> {
+  ): Promise<{ success: boolean; subscriptionId?: string; creditsGranted?: number; error?: string }> {
     try {
       const data = payload.data.attributes as LSSubscriptionAttributes;
       const meta = payload.meta;
@@ -159,6 +223,65 @@ export class WebhookProcessor {
         subscriptionData
       );
 
+      let creditsGranted: number | undefined;
+
+      // Grant subscription credits if configured
+      // Check custom_data first, then look up product/variant
+      const creditsFromMeta = meta.custom_data?.credits_amount as number | undefined;
+      const variantId = data.variant_id;
+      const productId = data.product_id;
+
+      if (creditsFromMeta && creditsFromMeta > 0) {
+        // Credits explicitly specified in custom_data
+        try {
+          const result = await this.creditService.grantCredits({
+            projectId,
+            customerId: customerData.id,
+            amount: creditsFromMeta,
+            poolType: 'subscription',
+            source: 'subscription_created',
+            sourceId: String(payload.data.id),
+            sourceName: data.product_name || 'Subscription',
+            expiresAt: subscriptionData.currentPeriodEnd,
+            idempotencyKey: `sub:${payload.data.id}:created`,
+            description: `Subscription credits - ${data.product_name || 'Subscription'}`,
+          });
+          creditsGranted = result.granted;
+          logger.info({ projectId, customerId: customerData.id, credits: creditsGranted }, 'Subscription credits granted on creation');
+        } catch (creditError) {
+          logger.error({ error: creditError, subscriptionId: payload.data.id }, 'Failed to grant subscription credits');
+        }
+      } else if (variantId || productId) {
+        // Look up product to get credits configuration
+        const { data: product } = await this.db
+          .from('products')
+          .select('credits_amount')
+          .eq('project_id', projectId)
+          .or(`ls_variant_id.eq.${variantId},ls_product_id.eq.${productId}`)
+          .single();
+
+        if (product?.credits_amount && product.credits_amount > 0) {
+          try {
+            const result = await this.creditService.grantCredits({
+              projectId,
+              customerId: customerData.id,
+              amount: product.credits_amount,
+              poolType: 'subscription',
+              source: 'subscription_created',
+              sourceId: String(payload.data.id),
+              sourceName: data.product_name || 'Subscription',
+              expiresAt: subscriptionData.currentPeriodEnd,
+              idempotencyKey: `sub:${payload.data.id}:created`,
+              description: `Subscription credits - ${data.product_name || 'Subscription'}`,
+            });
+            creditsGranted = result.granted;
+            logger.info({ projectId, customerId: customerData.id, credits: creditsGranted }, 'Subscription credits granted from product config');
+          } catch (creditError) {
+            logger.error({ error: creditError, subscriptionId: payload.data.id }, 'Failed to grant subscription credits');
+          }
+        }
+      }
+
       // Trigger subscription created email (non-blocking)
       handleWebhookEmailNotification(payload as any, projectId).catch((emailError) => {
         console.error('Failed to send subscription created email:', emailError);
@@ -167,6 +290,7 @@ export class WebhookProcessor {
       return {
         success: true,
         subscriptionId: subscription.id as string,
+        creditsGranted,
       };
     } catch (error) {
       return {
@@ -473,10 +597,11 @@ export class WebhookProcessor {
   /**
    * Process subscription.renewed event
    * Triggered when a subscription renews successfully
+   * Also grants new subscription credits for the new billing period
    */
   async processSubscriptionRenewed(
     payload: LSWebhookPayload
-  ): Promise<{ success: boolean; subscriptionId?: string; error?: string }> {
+  ): Promise<{ success: boolean; subscriptionId?: string; creditsGranted?: number; error?: string }> {
     try {
       const data = payload.data.attributes as LSSubscriptionAttributes;
       const meta = payload.meta;
@@ -495,6 +620,75 @@ export class WebhookProcessor {
         }
       );
 
+      let creditsGranted: number | undefined;
+
+      // Get customer from subscription
+      const { data: subscription } = await this.db
+        .from('subscriptions')
+        .select('customer_id')
+        .eq('ls_subscription_id', String(payload.data.id))
+        .eq('project_id', projectId)
+        .single();
+
+      if (subscription) {
+        // Grant new subscription credits for the renewal period
+        const creditsFromMeta = meta.custom_data?.credits_amount as number | undefined;
+        const variantId = data.variant_id;
+        const productId = data.product_id;
+        // Use period start date for idempotency to allow one grant per billing period
+        const periodKey = subscriptionData.currentPeriodStart?.toISOString().split('T')[0] || Date.now();
+
+        if (creditsFromMeta && creditsFromMeta > 0) {
+          try {
+            const result = await this.creditService.grantCredits({
+              projectId,
+              customerId: subscription.customer_id,
+              amount: creditsFromMeta,
+              poolType: 'subscription',
+              source: 'subscription_renewal',
+              sourceId: String(payload.data.id),
+              sourceName: data.product_name || 'Subscription Renewal',
+              expiresAt: subscriptionData.currentPeriodEnd,
+              idempotencyKey: `sub:${payload.data.id}:renewed:${periodKey}`,
+              description: `Subscription renewal credits - ${data.product_name || 'Subscription'}`,
+            });
+            creditsGranted = result.granted;
+            logger.info({ projectId, customerId: subscription.customer_id, credits: creditsGranted }, 'Subscription credits granted on renewal');
+          } catch (creditError) {
+            logger.error({ error: creditError, subscriptionId: payload.data.id }, 'Failed to grant renewal credits');
+          }
+        } else if (variantId || productId) {
+          // Look up product to get credits configuration
+          const { data: product } = await this.db
+            .from('products')
+            .select('credits_amount')
+            .eq('project_id', projectId)
+            .or(`ls_variant_id.eq.${variantId},ls_product_id.eq.${productId}`)
+            .single();
+
+          if (product?.credits_amount && product.credits_amount > 0) {
+            try {
+              const result = await this.creditService.grantCredits({
+                projectId,
+                customerId: subscription.customer_id,
+                amount: product.credits_amount,
+                poolType: 'subscription',
+                source: 'subscription_renewal',
+                sourceId: String(payload.data.id),
+                sourceName: data.product_name || 'Subscription Renewal',
+                expiresAt: subscriptionData.currentPeriodEnd,
+                idempotencyKey: `sub:${payload.data.id}:renewed:${periodKey}`,
+                description: `Subscription renewal credits - ${data.product_name || 'Subscription'}`,
+              });
+              creditsGranted = result.granted;
+              logger.info({ projectId, customerId: subscription.customer_id, credits: creditsGranted }, 'Subscription credits granted on renewal from product config');
+            } catch (creditError) {
+              logger.error({ error: creditError, subscriptionId: payload.data.id }, 'Failed to grant renewal credits');
+            }
+          }
+        }
+      }
+
       // Trigger subscription renewed email (non-blocking)
       handleWebhookEmailNotification(payload as any, projectId).catch((emailError) => {
         console.error('Failed to send subscription renewed email:', emailError);
@@ -503,6 +697,7 @@ export class WebhookProcessor {
       return {
         success: true,
         subscriptionId: String(payload.data.id),
+        creditsGranted,
       };
     } catch (error) {
       return {

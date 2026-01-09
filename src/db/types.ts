@@ -105,6 +105,44 @@ export type Database = {
           { foreignKeyName: 'audit_logs_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' }
         ];
       };
+      credit_pools: {
+        Row: CreditPool;
+        Insert: CreditPoolInsert;
+        Update: CreditPoolUpdate;
+        Relationships: [
+          { foreignKeyName: 'credit_pools_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'credit_pools_customer_id_fkey'; columns: ['customer_id']; referencedRelation: 'customers' }
+        ];
+      };
+      credit_balances: {
+        Row: CreditBalance;
+        Insert: CreditBalanceInsert;
+        Update: CreditBalanceUpdate;
+        Relationships: [
+          { foreignKeyName: 'credit_balances_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'credit_balances_customer_id_fkey'; columns: ['customer_id']; referencedRelation: 'customers' }
+        ];
+      };
+      credit_transactions: {
+        Row: CreditTransaction;
+        Insert: CreditTransactionInsert;
+        Update: CreditTransactionUpdate;
+        Relationships: [
+          { foreignKeyName: 'credit_transactions_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'credit_transactions_customer_id_fkey'; columns: ['customer_id']; referencedRelation: 'customers' },
+          { foreignKeyName: 'credit_transactions_pool_id_fkey'; columns: ['pool_id']; referencedRelation: 'credit_pools' }
+        ];
+      };
+      usage_records: {
+        Row: UsageRecord;
+        Insert: UsageRecordInsert;
+        Update: UsageRecordUpdate;
+        Relationships: [
+          { foreignKeyName: 'usage_records_project_id_fkey'; columns: ['project_id']; referencedRelation: 'projects' },
+          { foreignKeyName: 'usage_records_customer_id_fkey'; columns: ['customer_id']; referencedRelation: 'customers' },
+          { foreignKeyName: 'usage_records_subscription_id_fkey'; columns: ['subscription_id']; referencedRelation: 'subscriptions' }
+        ];
+      };
     };
     Views: {
       active_subscriptions_vw: {
@@ -515,10 +553,179 @@ export interface ApiError {
 export type ApiResult<T> = ApiResponse<T> | ApiError;
 
 // ============================================================================
-// Credit System Types
+// Credit System Types (PRD-002: Dual-Pool Credit System)
 // ============================================================================
 
+/**
+ * Credit pool type - subscription credits may expire, purchased credits never expire
+ */
+export type CreditPoolType = 'subscription' | 'purchased';
+
+/**
+ * Credit transaction types
+ */
+export type CreditTransactionType =
+  | 'grant'
+  | 'consume'
+  | 'refund'
+  | 'expire'
+  | 'adjustment'
+  | 'purchase';
+
+/**
+ * Credit source types
+ */
+export type CreditSourceType =
+  | 'subscription_created'
+  | 'subscription_renewal'
+  | 'credit_pack'
+  | 'api'
+  | 'admin'
+  | 'expiry'
+  | 'refund';
+
+/**
+ * Credit pool - individual pool of credits (subscription or purchased)
+ */
+export interface CreditPool {
+  id: string;
+  project_id: string;
+  customer_id: string;
+  pool_type: CreditPoolType;
+  total_credits: number;
+  used_credits: number;
+  reserved_credits: number;
+  expires_at: string | null;
+  source_id: string | null;
+  source_type: string | null;
+  source_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CreditPoolInsert = Omit<CreditPool, 'id' | 'created_at' | 'updated_at'> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type CreditPoolUpdate = Partial<CreditPoolInsert>;
+
+/**
+ * Credit balance - aggregated balance across all pools for a customer
+ */
+export interface CreditBalance {
+  id: string;
+  project_id: string;
+  customer_id: string;
+  subscription_credits: number;
+  purchased_credits: number;
+  total_reserved: number;
+  last_updated_at: string;
+  created_at: string;
+}
+
+export type CreditBalanceInsert = Omit<CreditBalance, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type CreditBalanceUpdate = Partial<CreditBalanceInsert>;
+
+/**
+ * Credit transaction - audit log of all credit operations
+ */
 export interface CreditTransaction {
+  id: string;
+  project_id: string;
+  customer_id: string;
+  pool_id: string | null;
+  pool_type: CreditPoolType;
+  amount: number;
+  balance_after: number;
+  total_balance_after: number;
+  type: CreditTransactionType;
+  source: CreditSourceType;
+  reference_type: string | null;
+  reference_id: string | null;
+  description: string | null;
+  metadata: Json;
+  idempotency_key: string | null;
+  created_at: string;
+}
+
+export type CreditTransactionInsert = Omit<CreditTransaction, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type CreditTransactionUpdate = Partial<CreditTransactionInsert>;
+
+/**
+ * Usage record - for syncing usage to Lemon Squeezy
+ */
+export interface UsageRecord {
+  id: string;
+  project_id: string;
+  customer_id: string;
+  subscription_id: string | null;
+  ls_subscription_item_id: string | null;
+  quantity: number;
+  action: 'increment' | 'set';
+  reported_to_ls: boolean;
+  ls_usage_record_id: string | null;
+  reported_at: string | null;
+  period_start: string;
+  period_end: string;
+  created_at: string;
+}
+
+export type UsageRecordInsert = Omit<UsageRecord, 'id' | 'created_at'> & {
+  id?: string;
+  created_at?: string;
+};
+
+export type UsageRecordUpdate = Partial<UsageRecordInsert>;
+
+/**
+ * Customer credit balance response (for API)
+ */
+export interface CustomerCreditBalance {
+  subscription_credits: number;
+  purchased_credits: number;
+  total_available: number;
+  total_reserved: number;
+  subscription_expires_at: string | null;
+}
+
+/**
+ * Credit consumption result
+ */
+export interface CreditConsumeResult {
+  success: boolean;
+  consumed: number;
+  consumed_from: Array<{
+    pool_type: CreditPoolType;
+    pool_id: string;
+    amount: number;
+  }>;
+  remaining: CustomerCreditBalance;
+}
+
+/**
+ * Credit grant result
+ */
+export interface CreditGrantResult {
+  success: boolean;
+  granted: number;
+  pool_type: CreditPoolType;
+  pool_id: string;
+  new_balance: CustomerCreditBalance;
+}
+
+// Legacy types for backwards compatibility (deprecated)
+/** @deprecated Use CreditTransaction instead */
+export interface LegacyCreditTransaction {
   customer_id: string;
   amount: number;
   type: 'purchase' | 'subscription_renewal' | 'subscription_new' | 'refund' | 'adjustment';
@@ -528,7 +735,8 @@ export interface CreditTransaction {
   metadata?: Json;
 }
 
-export interface CreditBalance {
+/** @deprecated Use CreditBalance instead */
+export interface LegacyCreditBalance {
   customer_id: string;
   total_credits: number;
   available_credits: number;

@@ -170,7 +170,7 @@ export interface SubscriptionData {
  */
 export interface TransactionData {
   lsOrderId: string;
-  status: 'pending' | 'completed' | 'refunded' | 'failed';
+  status: 'pending' | 'paid' | 'refunded' | 'failed';
   amountCents: number;
   refundedAmountCents: number;
   currency: string;

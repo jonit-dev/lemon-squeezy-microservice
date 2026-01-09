@@ -27,6 +27,7 @@ import { productRoutes } from './routes/products.js';
 import { subscriptionRoutes } from './routes/subscriptions.js';
 import { transactionRoutes } from './routes/transactions.js';
 import { customerRoutes } from './routes/customers.js';
+import { creditsRoutes } from './routes/credits.js';
 import { registerWebhookRoutes } from './routes/webhooks/lemonsqueezy.js';
 
 /**
@@ -240,6 +241,9 @@ async function createApp() {
 
     // Customer routes
     await fastify.register(customerRoutes);
+
+    // Credits routes (PRD-002)
+    await fastify.register(creditsRoutes);
   }, { prefix: '/' });
 
   // Register admin routes (separate authentication, with rate limiting)

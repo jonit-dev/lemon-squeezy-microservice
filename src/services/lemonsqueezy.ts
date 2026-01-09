@@ -537,6 +537,100 @@ export class LemonSqueezyClient {
   async getSubscriptionInvoice(invoiceId: string): Promise<LSInvoiceResponse> {
     return this.request<LSInvoiceResponse>(`/subscription-invoices/${invoiceId}`);
   }
+
+  /**
+   * Create a usage record for metered billing
+   * Reports usage to Lemon Squeezy for a subscription item
+   * @param subscriptionItemId - The subscription item ID to report usage for
+   * @param quantity - The usage quantity to report
+   * @param action - 'increment' to add to existing usage, 'set' to replace
+   * @returns Created usage record
+   */
+  async createUsageRecord(
+    subscriptionItemId: string,
+    quantity: number,
+    action: 'increment' | 'set' = 'increment'
+  ): Promise<LSUsageRecordResponse> {
+    // Return mock response in mock mode
+    if (isMockMode()) {
+      return {
+        data: {
+          id: `usage_${uuidv4()}`,
+          type: 'usage-records',
+          attributes: {
+            subscription_item_id: parseInt(subscriptionItemId, 10),
+            quantity,
+            action,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        },
+      };
+    }
+
+    return this.request<LSUsageRecordResponse>('/usage-records', {
+      method: 'POST',
+      body: JSON.stringify({
+        data: {
+          type: 'usage-records',
+          attributes: {
+            quantity,
+            action,
+          },
+          relationships: {
+            'subscription-item': {
+              data: {
+                type: 'subscription-items',
+                id: subscriptionItemId,
+              },
+            },
+          },
+        },
+      }),
+    });
+  }
+
+  /**
+   * Get subscription items for a subscription
+   * Needed to find the subscription item ID for usage reporting
+   * @param subscriptionId - The subscription ID
+   * @returns List of subscription items
+   */
+  async getSubscriptionItems(subscriptionId: string): Promise<LSSubscriptionItemsResponse> {
+    // Return mock response in mock mode
+    if (isMockMode()) {
+      return {
+        data: [
+          {
+            id: `subitem_${subscriptionId}_1`,
+            type: 'subscription-items',
+            attributes: {
+              subscription_id: parseInt(subscriptionId, 10),
+              price_id: 123456,
+              quantity: 1,
+              is_usage_based: true,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            },
+          },
+        ],
+        meta: {
+          page: {
+            currentPage: 1,
+            from: 1,
+            lastPage: 1,
+            perPage: 10,
+            to: 1,
+            total: 1,
+          },
+        },
+      };
+    }
+
+    return this.request<LSSubscriptionItemsResponse>(
+      `/subscription-items?filter[subscription_id]=${subscriptionId}`
+    );
+  }
 }
 
 /**
@@ -594,6 +688,55 @@ export interface LSInvoicesResponse {
 
 export interface LSInvoiceResponse {
   data: LSInvoice;
+}
+
+/**
+ * Lemon Squeezy Usage Record types
+ */
+export interface LSUsageRecord {
+  id: string;
+  type: string;
+  attributes: {
+    subscription_item_id: number;
+    quantity: number;
+    action: 'increment' | 'set';
+    created_at: string;
+    updated_at: string;
+  };
+}
+
+export interface LSUsageRecordResponse {
+  data: LSUsageRecord;
+}
+
+/**
+ * Lemon Squeezy Subscription Item types
+ */
+export interface LSSubscriptionItem {
+  id: string;
+  type: string;
+  attributes: {
+    subscription_id: number;
+    price_id: number;
+    quantity: number;
+    is_usage_based: boolean;
+    created_at: string;
+    updated_at: string;
+  };
+}
+
+export interface LSSubscriptionItemsResponse {
+  data: LSSubscriptionItem[];
+  meta: {
+    page: {
+      currentPage: number;
+      from: number;
+      lastPage: number;
+      perPage: number;
+      to: number;
+      total: number;
+    };
+  };
 }
 
 /**

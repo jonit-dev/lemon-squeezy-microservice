@@ -59,7 +59,7 @@ export async function createPendingTransaction(
  */
 export async function updateTransactionStatus(
   transactionId: string,
-  status: 'pending' | 'completed' | 'refunded' | 'failed',
+  status: 'pending' | 'paid' | 'refunded' | 'failed',
   updates: Partial<Omit<TransactionInsert, 'id' | 'created_at'>> = {}
 ): Promise<Transaction> {
   try {
@@ -111,7 +111,7 @@ export async function completeTransaction(
     ls_payload: Record<string, any>;
   }
 ): Promise<Transaction> {
-  return updateTransactionStatus(transactionId, 'completed', orderData);
+  return updateTransactionStatus(transactionId, 'paid', orderData);
 }
 
 /**
@@ -280,8 +280,8 @@ export async function refundTransaction(
       throw new Error('Transaction has already been fully refunded');
     }
 
-    if (transaction.status !== 'completed') {
-      throw new Error('Cannot refund a non-completed transaction');
+    if (transaction.status !== 'paid') {
+      throw new Error('Cannot refund a non-paid transaction');
     }
 
     const originalAmount = transaction.amount_cents || 0;
@@ -301,7 +301,7 @@ export async function refundTransaction(
 
     return updateTransactionStatus(
       transactionId,
-      isFullyRefunded ? 'refunded' : 'completed',
+      isFullyRefunded ? 'refunded' : 'paid',
       {
         refunded_amount_cents: newRefundedAmount,
         refunded_at: isFullyRefunded ? new Date().toISOString() : null,

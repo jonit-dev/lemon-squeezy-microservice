@@ -17,7 +17,11 @@ export type TableName =
   | 'idempotency_keys'
   | 'webhook_deliveries'
   | 'email_logs'
-  | 'audit_logs';
+  | 'audit_logs'
+  | 'credit_pools'
+  | 'credit_balances'
+  | 'credit_transactions'
+  | 'usage_records';
 
 /**
  * Project table
@@ -62,6 +66,7 @@ export interface Product {
   name: string;
   type: 'subscription' | 'one_time' | 'credits';
   credits_amount: number | null;
+  is_credits_pack: boolean;
   is_active: boolean;
   metadata: Record<string, unknown> | null;
   created_at: string;
@@ -92,7 +97,7 @@ export interface Transaction {
   product_id: string | null;
   customer_id: string;
   ls_order_id: string;
-  status: 'pending' | 'completed' | 'refunded' | 'failed';
+  status: 'pending' | 'paid' | 'refunded' | 'failed';
   amount_cents: number;
   refunded_amount_cents: number;
   currency: string;
@@ -204,4 +209,8 @@ export const Tables = {
   webhook_deliveries: 'webhook_deliveries' as const,
   email_logs: 'email_logs' as const,
   audit_logs: 'audit_logs' as const,
+  credit_pools: 'credit_pools' as const,
+  credit_balances: 'credit_balances' as const,
+  credit_transactions: 'credit_transactions' as const,
+  usage_records: 'usage_records' as const,
 } as const;

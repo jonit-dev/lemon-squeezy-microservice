@@ -23,6 +23,11 @@ export class MockSupabaseClient {
       ['subscriptions', new Map()],
       ['webhook_deliveries', new Map()],
       ['idempotency_keys', new Map()],
+      // PRD-002: Credit system tables
+      ['credit_pools', new Map()],
+      ['credit_balances', new Map()],
+      ['credit_transactions', new Map()],
+      ['usage_records', new Map()],
     ]);
 
     // Seed with test data
@@ -155,6 +160,11 @@ export class MockSupabaseClient {
       subscriptions: this.data.get('subscriptions')!,
       webhook_deliveries: this.data.get('webhook_deliveries')!,
       idempotency_keys: this.data.get('idempotency_keys')!,
+      // PRD-002: Credit system tables
+      credit_pools: this.data.get('credit_pools')!,
+      credit_balances: this.data.get('credit_balances')!,
+      credit_transactions: this.data.get('credit_transactions')!,
+      usage_records: this.data.get('usage_records')!,
     };
   }
 
