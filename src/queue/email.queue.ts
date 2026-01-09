@@ -1,5 +1,5 @@
-import { Queue, QueueOptions } from 'bullmq';
-import { getEnv, isMockMode } from '../config/env.js';
+import { Queue, QueueOptions, Job } from 'bullmq';
+import { isMockMode } from '../config/env.js';
 import { getRedisConnectionOptions } from './connection.js';
 import { logger } from '../utils/logger.js';
 
@@ -48,6 +48,11 @@ class MockQueue<T> {
   async resume() {
     // Do nothing in mock mode
   }
+
+  async clean(_age: number, _limit: number, _type: string) {
+    // Do nothing in mock mode
+    return [];
+  }
 }
 
 /**
@@ -58,10 +63,10 @@ function getQueueOptions(): QueueOptions {
     return {};
   }
 
-  const { connection } = getRedisConnectionOptions();
+  const connection = getRedisConnectionOptions();
 
   return {
-    connection,
+    connection: connection as any,
     defaultJobOptions: {
       attempts: 3,
       backoff: {
@@ -217,26 +222,28 @@ export function resetEmailQueue(): void {
  * Observe queue events for monitoring
  */
 export function setupEmailQueueEventHandlers(): void {
-  getEmailQueue().on('waiting', (job) => {
-    logger.debug('Email job waiting', { jobId: job.id });
+  const queue = getEmailQueue();
+
+  queue.on('waiting', (job: Job<EmailJobData> | undefined) => {
+    logger.debug('Email job waiting', { jobId: job?.id });
   });
 
-  getEmailQueue().on('active', (job) => {
-    logger.debug('Email job processing', { jobId: job.id });
+  queue.on('active', (job: Job<EmailJobData> | undefined) => {
+    logger.debug('Email job processing', { jobId: job?.id });
   });
 
-  getEmailQueue().on('completed', (job) => {
-    logger.info('Email job completed', { jobId: job.id });
+  queue.on('completed', (job: Job<EmailJobData> | undefined) => {
+    logger.info('Email job completed', { jobId: job?.id });
   });
 
-  getEmailQueue().on('failed', (job, err) => {
+  queue.on('failed', (job: Job<EmailJobData> | undefined, err: Error) => {
     logger.error('Email job failed', {
       jobId: job?.id,
       error: err.message,
     });
   });
 
-  getEmailQueue().on('stalled', (job) => {
+  queue.on('stalled', (job: Job<EmailJobData> | undefined) => {
     logger.warn('Email job stalled', { jobId: job?.id });
   });
 }

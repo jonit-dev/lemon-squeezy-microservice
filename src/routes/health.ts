@@ -1,9 +1,8 @@
 import { FastifyInstance } from 'fastify';
-import { createHash } from 'crypto';
 
 export async function healthRoutes(fastify: FastifyInstance) {
   // Basic liveness check - always returns 200 if service is running
-  fastify.get('/health', async (request, reply) => {
+  fastify.get('/health', async (_request, _reply) => {
     const version = process.env.npm_package_version || '1.0.0';
     return {
       status: 'ok',
@@ -15,14 +14,14 @@ export async function healthRoutes(fastify: FastifyInstance) {
   });
 
   // Readiness check - verifies all dependencies are healthy
-  fastify.get('/health/ready', async (request, reply) => {
+  fastify.get('/health/ready', async (_request, reply) => {
     const checks: Record<string, { status: 'healthy' | 'unhealthy'; latency: number }> = {};
     const errors: Record<string, string> = {};
 
     // Check database connection
     const dbStart = Date.now();
     try {
-      const { data, error } = await fastify.supabase
+      const { error } = await fastify.supabase
         .from('projects')
         .select('id')
         .limit(1);
@@ -100,7 +99,7 @@ export async function healthRoutes(fastify: FastifyInstance) {
   });
 
   // Metrics endpoint for monitoring
-  fastify.get('/health/metrics', async (request, reply) => {
+  fastify.get('/health/metrics', async (_request, reply) => {
     const memoryUsage = process.memoryUsage();
     const cpuUsage = process.cpuUsage();
     const uptime = process.uptime();
@@ -180,7 +179,7 @@ export async function healthRoutes(fastify: FastifyInstance) {
   });
 
   // Version endpoint
-  fastify.get('/health/version', async (request, reply) => {
+  fastify.get('/health/version', async (_request, _reply) => {
     const version = process.env.npm_package_version || '1.0.0';
     const commit = process.env.VERCEL_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || 'unknown';
 

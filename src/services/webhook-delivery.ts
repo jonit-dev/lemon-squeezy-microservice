@@ -23,7 +23,7 @@ export interface WebhookDeliveryResult {
  * @returns Delivery result
  */
 export async function deliverWebhook(
-  projectId: string,
+  _projectId: string,
   webhookUrl: string,
   webhookSecret: string,
   eventType: string,

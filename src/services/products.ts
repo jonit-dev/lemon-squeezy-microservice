@@ -1,6 +1,6 @@
 import { getSupabaseClient } from '../db/client.js';
 import { logger } from '../utils/logger.js';
-import type { Product } from '../db/client.js';
+import type { Product } from '../types/database.js';
 
 /**
  * Product Service

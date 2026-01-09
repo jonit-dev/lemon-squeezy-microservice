@@ -1,10 +1,6 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { v4 as uuidv4 } from 'uuid';
 import { getLemonSqueezyClient, withRetry } from '../services/lemonsqueezy.js';
-import {
-  getProductWithVariant,
-  getProductsByProject,
-} from '../services/products.js';
+import { getProductWithVariant } from '../services/products.js';
 import {
   createPendingTransaction,
   failTransaction,

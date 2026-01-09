@@ -66,13 +66,13 @@ async function processWebhookDelivery(job: Job<WebhookDeliveryJobData>) {
  */
 export function getWebhookWorker(): Worker<WebhookDeliveryJobData> {
   if (!webhookWorker) {
-    const { connection } = getRedisConnectionOptions();
+    const connection = getRedisConnectionOptions();
 
     webhookWorker = new Worker<WebhookDeliveryJobData>(
       WEBHOOK_QUEUE_NAME,
       processWebhookDelivery,
       {
-        connection,
+        connection: connection as any,
         concurrency: 10, // Process up to 10 webhooks concurrently
         limiter: {
           max: 100, // Max 100 jobs per duration

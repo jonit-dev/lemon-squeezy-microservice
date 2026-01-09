@@ -1,6 +1,13 @@
 import { getSupabaseClient } from '../db/client.js';
 import { logger } from '../utils/logger.js';
-import type { Transaction, TransactionInsert } from '../db/client.js';
+import type { Transaction } from '../types/database.js';
+
+// Insert type (all fields optional except what's needed for insert)
+export type TransactionInsert = Omit<Transaction, 'id' | 'created_at' | 'updated_at'> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+};
 
 /**
  * Transaction Service

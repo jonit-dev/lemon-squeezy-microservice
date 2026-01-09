@@ -3,7 +3,7 @@ import { render } from '@react-email/components';
 import { env } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 import { sendEmail, hashEmail, getDefaultFromEmail } from '../services/email.js';
-import { getEmailQueue, EmailJobData } from './email.queue.js';
+import type { EmailJobData } from './email.queue.js';
 import {
   PaymentSuccessEmail,
   PaymentFailedEmail,
@@ -120,7 +120,7 @@ async function renderTemplate(template: string, variables: Record<string, unknow
  * Get project-specific email settings
  * This would typically query the database for project configuration
  */
-async function getProjectEmailSettings(projectId?: string): Promise<{
+async function getProjectEmailSettings(_projectId?: string): Promise<{
   fromEmail: string;
   emailsEnabled: boolean;
   emailSettings: Record<string, boolean>;
@@ -292,7 +292,7 @@ const workerOptions: WorkerOptions = {
   connection: env.REDIS_URL
     ? {
         url: env.REDIS_URL,
-      }
+      } as any
     : undefined,
   concurrency: 5, // Process up to 5 emails concurrently
   limiter: {

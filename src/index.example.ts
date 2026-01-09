@@ -54,17 +54,18 @@ async function buildApp() {
 }
 
 // Example usage
-async function _main() {
-  const app = await buildApp();
-
-  try {
-    await app.listen({ port: 3000, host: '0.0.0.0' });
-    console.log('Server listening on port 3000');
-  } catch (err) {
-    app.log.error(err);
-    process.exit(1);
-  }
-}
-
-// Uncomment to run
-// main();
+// Uncomment to run:
+// async function _main() {
+//   const app = await buildApp();
+//
+//   try {
+//     await app.listen({ port: 3000, host: '0.0.0.0' });
+//     console.log('Server listening on port 3000');
+//   } catch (err) {
+//     app.log.error(err);
+//     process.exit(1);
+//   }
+// }
+//
+// // Uncomment to run
+// _main();

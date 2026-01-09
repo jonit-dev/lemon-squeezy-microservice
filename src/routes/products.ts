@@ -5,8 +5,6 @@ import {
 } from '../services/products.js';
 import {
   productListQuerySchema,
-  productsListResponseSchema,
-  productResponseSchema,
 } from '../validators/checkout.js';
 import type { ProductListQuery, ProductResponse, ProductsListResponse } from '../validators/checkout.js';
 import { logger } from '../utils/logger.js';

@@ -27,7 +27,7 @@ export async function createApp() {
   await registerWebhookRoutes(app, supabase);
 
   // Add health check endpoint
-  app.get('/health', async (request, reply) => {
+  app.get('/health', async (_request, _reply) => {
     return { status: 'ok', timestamp: new Date().toISOString() };
   });
 

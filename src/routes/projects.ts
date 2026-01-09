@@ -1,10 +1,10 @@
 /**
  * Project Management Routes
  * Internal admin endpoints for project and API key management
+ * NOTE: This file is legacy Express code and should be migrated to Fastify
  */
 
 import { Router, Request, Response } from 'express';
-import { z } from 'zod';
 import { projectRepository, apiKeyRepository } from '../utils/database';
 import { apiKeyService } from '../services/api-keys';
 import { adminAuthMiddleware } from '../middleware/auth';
@@ -327,7 +327,10 @@ router.patch('/projects/:id', async (req: Request, res: Response) => {
     }
 
     // Update project
-    const updatedProject = await projectRepository.update(id, validationResult.data);
+    // Filter out null values for webhookUrl as the type doesn't allow null
+    const { webhookUrl, ...updateData } = validationResult.data;
+    const cleanUpdateData = webhookUrl === null ? updateData : { webhookUrl, ...updateData };
+    const updatedProject = await projectRepository.update(id, cleanUpdateData);
 
     return res.json({
       success: true,

@@ -55,9 +55,9 @@ export async function sendEmail(params: EmailParams): Promise<{ success: boolean
       to: params.to,
       subject: params.subject,
       html: params.html,
-      replyTo: params.replyTo,
+      reply_to: params.replyTo,
       tags: params.tags,
-    });
+    } as any);
 
     if (response.error) {
       throw new Error(`Resend API error: ${response.error.message}`);
@@ -81,12 +81,6 @@ export async function sendEmail(params: EmailParams): Promise<{ success: boolean
       to: hashEmail(params.to),
       subject: params.subject,
     });
-
-    // Determine if this is a retryable error
-    const isRetryable = errorMessage.includes('rate_limit') ||
-                       errorMessage.includes('timeout') ||
-                       errorMessage.includes('5') ||
-                       errorMessage.includes('temporary');
 
     return {
       success: false,

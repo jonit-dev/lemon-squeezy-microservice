@@ -123,7 +123,7 @@ export const authMiddleware = async (
  */
 export const optionalAuthMiddleware = async (
   request: FastifyRequest,
-  reply: FastifyReply
+  _reply: FastifyReply
 ) => {
   try {
     // Extract API key

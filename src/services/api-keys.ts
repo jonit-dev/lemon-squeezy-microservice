@@ -3,19 +3,16 @@
  * Handles API key generation, validation, and management
  */
 
-import { v4 as uuidv4 } from 'uuid';
+import type { ApiKey, ApiKeyOptions, Project } from '../types';
 import {
   generateApiKey,
-  hashApiKey,
-  verifyApiKey,
   getLastFour,
-  isValidApiKeyFormat,
-  extractEnvironmentFromKey,
+  hashApiKey,
   isExpired,
-  generateId,
+  isValidApiKeyFormat,
+  verifyApiKey,
 } from '../utils/crypto';
 import { apiKeyRepository, projectRepository } from '../utils/database';
-import type { Project, ApiKey, ApiKeyOptions } from '../types';
 
 /**
  * API Key Service class
@@ -59,7 +56,7 @@ export class ApiKeyService {
   async createApiKey(
     projectId: string,
     name: string,
-    options: ApiKeyOptions = {}
+    options: ApiKeyOptions = {},
   ): Promise<{ apiKey: ApiKey; plaintextKey: string }> {
     // Verify project exists
     const project = await projectRepository.findById(projectId);
@@ -142,7 +139,7 @@ export class ApiKeyService {
     }
 
     // Update last used timestamp asynchronously
-    this.updateLastUsed(apiKey.id).catch(err => {
+    this.updateLastUsed(apiKey.id).catch((err) => {
       console.error('Failed to update last used:', err);
     });
 
@@ -193,7 +190,7 @@ export class ApiKeyService {
    */
   async updateApiKey(
     keyId: string,
-    updates: Partial<Pick<ApiKey, 'name' | 'status' | 'expiresAt'>>
+    updates: Partial<Pick<ApiKey, 'name' | 'status' | 'expiresAt'>>,
   ): Promise<ApiKey | null> {
     return apiKeyRepository.update(keyId, updates);
   }

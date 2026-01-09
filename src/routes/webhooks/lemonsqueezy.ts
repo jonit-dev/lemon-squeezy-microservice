@@ -26,13 +26,6 @@ export async function registerWebhookRoutes(
    */
   app.post(
     '/webhooks/lemonsqueezy',
-    {
-      config: {
-        // Disable authentication for webhook endpoints
-        // They are authenticated via HMAC signature
-        requiresAuth: false,
-      },
-    },
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
         // Get signature from header
@@ -242,7 +235,7 @@ export async function registerWebhookRoutes(
    * GET /webhooks/lemonsqueezy/test
    * Returns a test payload for testing webhook handling
    */
-  app.get('/webhooks/lemonsqueezy/test', async (request, reply) => {
+  app.get('/webhooks/lemonsqueezy/test', async (_request, reply) => {
     return reply.status(200).send({
       message: 'Lemon Squeezy webhook endpoint is ready',
       endpoint: '/webhooks/lemonsqueezy',
@@ -278,7 +271,7 @@ export async function registerWebhookRoutes(
    * Webhook health check
    * GET /webhooks/health
    */
-  app.get('/webhooks/health', async (request, reply) => {
+  app.get('/webhooks/health', async (_request, reply) => {
     try {
       // Check idempotency service
       const stats = await idempotencyService.getStats();

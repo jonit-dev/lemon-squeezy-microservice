@@ -142,7 +142,7 @@ export function idempotencyMiddleware(options: IdempotencyOptions = {}) {
 
       if (existing) {
         // Key exists - check if still valid (within TTL)
-        const createdAt = new Date(existing.created_at);
+        const createdAt = new Date(existing.created_at as string);
         const expiresAt = new Date(createdAt.getTime() + config.ttlSeconds * 1000);
         const now = new Date();
 

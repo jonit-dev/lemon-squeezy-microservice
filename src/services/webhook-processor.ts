@@ -157,7 +157,7 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const data = payload.data.attributes as LSOrderAttributes;
+      const _data = payload.data.attributes as LSOrderAttributes;
       const projectId = this.extractProjectId(payload.meta.custom_data);
 
       // Update transaction status
@@ -165,11 +165,11 @@ export class WebhookProcessor {
         .from('transactions')
         .update({
           status: 'refunded',
-          refunded_amount_cents: Math.round(data.total * 100),
-          refunded_at: data.refunded_at || new Date().toISOString(),
+          refunded_amount_cents: Math.round(_data.total * 100),
+          refunded_at: _data.refunded_at || new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
-        .eq('ls_order_id', data.identifier);
+        .eq('ls_order_id', _data.identifier);
 
       if (error) {
         throw error;
@@ -307,11 +307,11 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const data = payload.data.attributes as LSSubscriptionAttributes;
+      const _data = payload.data.attributes as LSSubscriptionAttributes;
 
       // Parse subscription data
       const subscriptionData =
-        this.subscriptionService.parseSubscriptionData(data);
+        this.subscriptionService.parseSubscriptionData(_data);
 
       // Update subscription
       await this.subscriptionService.updateSubscription(
@@ -365,7 +365,7 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const data = payload.data.attributes as LSSubscriptionAttributes;
+      const _data = payload.data.attributes as LSSubscriptionAttributes;
 
       await this.subscriptionService.updateSubscription(
         this.extractProjectId(payload.meta.custom_data),
@@ -420,7 +420,7 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const data = payload.data.attributes as LSSubscriptionAttributes;
+      const _data = payload.data.attributes as LSSubscriptionAttributes;
 
       await this.subscriptionService.updateSubscription(
         this.extractProjectId(payload.meta.custom_data),
@@ -447,7 +447,7 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const data = payload.data.attributes as LSSubscriptionAttributes;
+      const _data = payload.data.attributes as LSSubscriptionAttributes;
       const projectId = this.extractProjectId(payload.meta.custom_data);
 
       await this.subscriptionService.updateSubscription(
@@ -479,7 +479,7 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const data = payload.data.attributes as LSSubscriptionAttributes;
+      const _data = payload.data.attributes as LSSubscriptionAttributes;
 
       await this.subscriptionService.updateSubscription(
         this.extractProjectId(payload.meta.custom_data),
