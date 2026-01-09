@@ -7,6 +7,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { Redis } from 'ioredis';
 import { logger } from './utils/logger.js';
@@ -173,7 +174,6 @@ async function createApp() {
       if (headerKey && typeof headerKey === 'string') {
         // Hash the API key to use as rate limit key
         // This ensures rate limiting is per API key, not per IP
-        const crypto = require('crypto');
         const hash = crypto.createHash('sha256').update(headerKey.trim()).digest('hex');
         return `apikey:${hash}`;
       }
@@ -183,7 +183,6 @@ async function createApp() {
       if (authHeader && typeof authHeader === 'string') {
         if (authHeader.startsWith('Bearer ')) {
           const token = authHeader.slice(7).trim();
-          const crypto = require('crypto');
           const hash = crypto.createHash('sha256').update(token).digest('hex');
           return `apikey:${hash}`;
         }

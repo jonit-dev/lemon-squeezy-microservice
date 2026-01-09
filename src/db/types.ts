@@ -556,54 +556,42 @@ export interface EmailSendParams {
 // Export All Types
 // ============================================================================
 
-export default {
-  // Tables
-  Project,
-  ApiKey,
-  Product,
-  Customer,
-  Transaction,
-  Subscription,
-  IdempotencyKey,
-  WebhookDelivery,
-  EmailLog,
-  AuditLog,
+// Note: Types cannot be exported as values in a default export object
+// All types are already exported as named exports above
 
-  // Views
-  ActiveSubscriptionView,
-  RecentTransactionView,
-  WebhookDeliveryStatsView,
+// Export enum constants as objects (these are values, not types)
+export const TransactionStatus = {
+  PENDING: 'pending',
+  PAID: 'paid',
+  REFUNDED: 'refunded',
+  FAILED: 'failed',
+} as const;
 
-  // Enums
-  TransactionStatus: {
-    PENDING: 'pending',
-    PAID: 'paid',
-    REFUNDED: 'refunded',
-    FAILED: 'failed',
-  },
-  SubscriptionStatus: {
-    ACTIVE: 'active',
-    PAST_DUE: 'past_due',
-    CANCELLED: 'cancelled',
-    UNPAID: 'unpaid',
-    PAUSED: 'paused',
-    TRIALING: 'trialing',
-  },
-  ProductType: {
-    ONE_TIME: 'one_time',
-    SUBSCRIPTION: 'subscription',
-  },
-  WebhookDeliveryStatus: {
-    PENDING: 'pending',
-    DELIVERED: 'delivered',
-    FAILED: 'failed',
-    RETRYING: 'retrying',
-  },
-  EmailLogStatus: {
-    PENDING: 'pending',
-    SENT: 'sent',
-    DELIVERED: 'delivered',
-    BOUNCED: 'bounced',
-    FAILED: 'failed',
-  },
-};
+export const SubscriptionStatus = {
+  ACTIVE: 'active',
+  PAST_DUE: 'past_due',
+  CANCELLED: 'cancelled',
+  UNPAID: 'unpaid',
+  PAUSED: 'paused',
+  TRIALING: 'trialing',
+} as const;
+
+export const ProductType = {
+  ONE_TIME: 'one_time',
+  SUBSCRIPTION: 'subscription',
+} as const;
+
+export const WebhookDeliveryStatus = {
+  PENDING: 'pending',
+  DELIVERED: 'delivered',
+  FAILED: 'failed',
+  RETRYING: 'retrying',
+} as const;
+
+export const EmailLogStatus = {
+  PENDING: 'pending',
+  SENT: 'sent',
+  DELIVERED: 'delivered',
+  BOUNCED: 'bounced',
+  FAILED: 'failed',
+} as const;

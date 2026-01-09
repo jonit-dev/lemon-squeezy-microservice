@@ -133,13 +133,13 @@ export class SubscriptionService {
   }
 
   /**
-   * Cancel a subscription
+   * Cancel a subscription by LS subscription ID
    * @param projectId - Project UUID
    * @param lsSubscriptionId - Lemon Squeezy subscription ID
    * @param cancelledAt - Cancellation timestamp
    * @returns Updated subscription record
    */
-  async cancelSubscription(
+  async cancelSubscriptionByLsId(
     projectId: string,
     lsSubscriptionId: string,
     cancelledAt: Date = new Date()
