@@ -12,8 +12,12 @@ export type LSEventType =
   | 'subscription.expired'
   | 'subscription.paused'
   | 'subscription.resumed'
+  | 'subscription.unpaused'
+  | 'subscription.renewed'
   | 'subscription.payment_failed'
-  | 'subscription.payment_recovered';
+  | 'subscription.payment_recovered'
+  | 'subscription.payment_success'
+  | 'subscription.payment_refunded';
 
 /**
  * Lemon Squeezy webhook payload structure
@@ -69,6 +73,7 @@ export interface LSOrderAttributes {
  * Lemon Squeezy subscription attributes
  */
 export interface LSSubscriptionAttributes {
+  id?: number;
   customer_id: number;
   order_id: number;
   product_id: number;
@@ -89,6 +94,9 @@ export interface LSSubscriptionAttributes {
   cancelled: boolean;
   cancellation_reason: string | null;
   trial_ends_at: string | null;
+  billing_anchor: number | null;
+  renews_at: string | null;
+  ends_at: string | null;
   first_subscription_item: {
     id: number;
     subscription_id: number;
@@ -142,7 +150,7 @@ export interface WebhookCustomerData {
  */
 export interface SubscriptionData {
   lsSubscriptionId: string;
-  status: 'active' | 'paused' | 'cancelled' | 'expired' | 'past_due';
+  status: 'active' | 'paused' | 'cancelled' | 'expired' | 'past_due' | 'trialing';
   lsVariantId: string;
   cancelAtPeriodEnd: boolean;
   currentPeriodStart?: Date;
@@ -150,6 +158,10 @@ export interface SubscriptionData {
   pausedAt?: Date;
   cancelledAt?: Date;
   trialEndsAt?: Date;
+  billingAnchor?: number;
+  cardBrand?: string;
+  cardLastFour?: string;
+  renewsAt?: Date;
   metadata?: Record<string, unknown>;
 }
 

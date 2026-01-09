@@ -132,7 +132,7 @@ export type Database = {
     };
     Enums: {
       transaction_status: 'pending' | 'paid' | 'refunded' | 'failed';
-      subscription_status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing';
+      subscription_status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing' | 'expired';
       product_type: 'one_time' | 'subscription';
       webhook_delivery_status: 'pending' | 'delivered' | 'failed' | 'retrying';
       email_log_status: 'pending' | 'sent' | 'delivered' | 'bounced' | 'failed';
@@ -253,13 +253,18 @@ export interface Subscription {
   customer_id: string;
   product_id: string | null;
   ls_subscription_id: string;
-  status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing';
+  status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing' | 'expired';
   ls_variant_id: string;
   cancel_at_period_end: boolean;
   current_period_start: string | null;
   current_period_end: string | null;
   paused_at: string | null;
   cancelled_at: string | null;
+  trial_ends_at: string | null;
+  billing_anchor: number | null;
+  card_brand: string | null;
+  card_last_four: string | null;
+  renews_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -360,7 +365,7 @@ export interface ActiveSubscriptionView {
   id: string;
   project_id: string;
   ls_subscription_id: string;
-  status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing';
+  status: 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'paused' | 'trialing' | 'expired';
   current_period_start: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
@@ -467,10 +472,13 @@ export type LemonSqueezyEventType =
   | 'subscription_cancelled'
   | 'subscription_paused'
   | 'subscription_resumed'
+  | 'subscription_unpaused'
   | 'subscription_expired'
+  | 'subscription_renewed'
   | 'subscription_payment_success'
   | 'subscription_payment_failed'
-  | 'subscription_payment_recovered';
+  | 'subscription_payment_recovered'
+  | 'subscription_payment_refunded';
 
 export interface LemonSqueezyWebhookPayload {
   meta: {
@@ -574,6 +582,7 @@ export const SubscriptionStatus = {
   UNPAID: 'unpaid',
   PAUSED: 'paused',
   TRIALING: 'trialing',
+  EXPIRED: 'expired',
 } as const;
 
 export const ProductType = {

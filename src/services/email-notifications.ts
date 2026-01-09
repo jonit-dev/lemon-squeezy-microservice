@@ -37,6 +37,8 @@ interface ProjectEmailSettings {
     subscription_renewed?: boolean;
     subscription_cancelled?: boolean;
     subscription_expiring?: boolean;
+    subscription_payment_success?: boolean;
+    subscription_payment_refunded?: boolean;
     refund_issued?: boolean;
   };
 }
@@ -66,6 +68,8 @@ async function getProjectSettings(projectId: string): Promise<ProjectEmailSettin
         subscription_renewed: false,
         subscription_cancelled: true,
         subscription_expiring: true,
+        subscription_payment_success: true,
+        subscription_payment_refunded: true,
         refund_issued: true,
       },
     };
@@ -177,7 +181,7 @@ export async function sendPaymentFailedEmail(
         customerName,
         productName,
         retryDate,
-        updatePaymentUrl: `${attributes.urls?.update_payment_method || '#'}`,
+        updatePaymentUrl: `${(attributes.urls as Record<string, unknown>)?.update_payment_method || '#'}`,
         errorMessage: attributes.error_message as string | undefined,
         fromEmail: settings.fromEmail,
       },
@@ -229,7 +233,7 @@ export async function sendSubscriptionCreatedEmail(
     const nextBillingDate = new Date(
       attributes.renews_at as string
     ).toLocaleDateString();
-    const total = parseFloat(attributes.first_subscription_payment?.total as string) / 100;
+    const total = parseFloat((attributes.first_subscription_payment as Record<string, unknown>)?.total as string || '0') / 100;
     const currency = attributes.currency as string;
 
     if (!customerEmail || !isValidEmail(customerEmail)) {
@@ -245,7 +249,7 @@ export async function sendSubscriptionCreatedEmail(
         nextBillingDate,
         amount: total.toFixed(2),
         currency,
-        manageUrl: `${attributes.urls?.customer_portal || '#'}`,
+        manageUrl: `${(attributes.urls as Record<string, unknown>)?.customer_portal || '#'}`,
         fromEmail: settings.fromEmail,
       },
       projectId,
@@ -410,6 +414,141 @@ export async function sendSubscriptionExpiringEmail(
 }
 
 /**
+ * Send subscription payment success email
+ * Triggered on subscription.payment_success event
+ */
+export async function sendSubscriptionPaymentSuccessEmail(
+  event: LemonSqueezyWebhookEvent,
+  projectId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const settings = await getProjectSettings(projectId);
+    if (!settings || !settings.emailsEnabled || !settings.emailSettings.subscription_payment_success) {
+      logger.info('Subscription payment success email disabled for project', { projectId });
+      return { success: false, message: 'Email disabled for project' };
+    }
+
+    const { data } = event;
+    const attributes = data.attributes as Record<string, unknown>;
+
+    const customerEmail = attributes.user_email as string;
+    const customerName = (attributes.user_name as string) || customerEmail.split('@')[0];
+    const productName = attributes.product_name as string;
+    const nextBillingDate = attributes.renews_at
+      ? new Date(attributes.renews_at as string).toLocaleDateString()
+      : undefined;
+    const total = attributes.first_subscription_item
+      ? parseFloat((attributes.first_subscription_item as Record<string, unknown>).price as string) / 100
+      : 0;
+    const currency = (attributes.currency as string) || 'USD';
+
+    if (!customerEmail || !isValidEmail(customerEmail)) {
+      throw new Error('Invalid customer email');
+    }
+
+    await addEmailJob({
+      template: 'subscription_payment_success',
+      to: customerEmail,
+      variables: {
+        customerName,
+        productName,
+        amount: total.toFixed(2),
+        currency,
+        nextBillingDate,
+        manageUrl: `${(attributes.urls as Record<string, unknown>)?.customer_portal || '#'}`,
+        fromEmail: settings.fromEmail,
+      },
+      projectId,
+      customerId: attributes.customer_id as string,
+      metadata: {
+        subscriptionId: data.id,
+        eventName: 'subscription.payment_success',
+      },
+    });
+
+    logger.info('Subscription payment success email queued', {
+      projectId,
+      to: hashEmail(customerEmail),
+      subscriptionId: data.id,
+    });
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Failed to send subscription payment success email', {
+      projectId,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    return { success: false, message: error instanceof Error ? error.message : 'Unknown error' };
+  }
+}
+
+/**
+ * Send subscription payment refunded email
+ * Triggered on subscription.payment_refunded event
+ */
+export async function sendSubscriptionPaymentRefundedEmail(
+  event: LemonSqueezyWebhookEvent,
+  projectId: string
+): Promise<{ success: boolean; message?: string }> {
+  try {
+    const settings = await getProjectSettings(projectId);
+    if (!settings || !settings.emailsEnabled || !settings.emailSettings.subscription_payment_refunded) {
+      logger.info('Subscription payment refunded email disabled for project', { projectId });
+      return { success: false, message: 'Email disabled for project' };
+    }
+
+    const { data } = event;
+    const attributes = data.attributes as Record<string, unknown>;
+
+    const customerEmail = attributes.user_email as string;
+    const customerName = (attributes.user_name as string) || customerEmail.split('@')[0];
+    const productName = attributes.product_name as string;
+    const refundAmount = attributes.first_subscription_item
+      ? parseFloat((attributes.first_subscription_item as Record<string, unknown>).price as string) / 100
+      : 0;
+    const currency = (attributes.currency as string) || 'USD';
+
+    if (!customerEmail || !isValidEmail(customerEmail)) {
+      throw new Error('Invalid customer email');
+    }
+
+    await addEmailJob({
+      template: 'subscription_payment_refunded',
+      to: customerEmail,
+      variables: {
+        customerName,
+        productName,
+        refundAmount: refundAmount.toFixed(2),
+        currency,
+        refundDate: new Date().toLocaleDateString(),
+        expectedTimeline: '5-10 business days',
+        fromEmail: settings.fromEmail,
+      },
+      projectId,
+      customerId: attributes.customer_id as string,
+      metadata: {
+        subscriptionId: data.id,
+        eventName: 'subscription.payment_refunded',
+      },
+    });
+
+    logger.info('Subscription payment refunded email queued', {
+      projectId,
+      to: hashEmail(customerEmail),
+      subscriptionId: data.id,
+    });
+
+    return { success: true };
+  } catch (error) {
+    logger.error('Failed to send subscription payment refunded email', {
+      projectId,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    return { success: false, message: error instanceof Error ? error.message : 'Unknown error' };
+  }
+}
+
+/**
  * Send refund issued email
  * Triggered on order.refunded event
  */
@@ -505,6 +644,12 @@ export async function handleWebhookEmailNotification(
       case 'subscription.payment_failed':
         return await sendPaymentFailedEmail(event, projectId);
 
+      case 'subscription.payment_success':
+        return await sendSubscriptionPaymentSuccessEmail(event, projectId);
+
+      case 'subscription.payment_refunded':
+        return await sendSubscriptionPaymentRefundedEmail(event, projectId);
+
       case 'subscription.paused':
         // Could add a subscription paused email in the future
         return { success: false, message: 'No email for subscription.paused' };
@@ -512,6 +657,10 @@ export async function handleWebhookEmailNotification(
       case 'subscription.resumed':
         // Could add a subscription resumed email in the future
         return { success: false, message: 'No email for subscription.resumed' };
+
+      case 'subscription.unpaused':
+        // Could add a subscription unpaused email in the future
+        return { success: false, message: 'No email for subscription.unpaused' };
 
       case 'subscription.expired':
         // Could add a subscription expired email in the future

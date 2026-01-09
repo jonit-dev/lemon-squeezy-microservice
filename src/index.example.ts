@@ -54,7 +54,7 @@ async function buildApp() {
 }
 
 // Example usage
-async function main() {
+async function _main() {
   const app = await buildApp();
 
   try {

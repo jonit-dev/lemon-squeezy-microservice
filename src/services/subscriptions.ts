@@ -58,7 +58,11 @@ export class SubscriptionService {
         paused_at: subscriptionData.pausedAt?.toISOString() || null,
         cancelled_at: subscriptionData.cancelledAt?.toISOString() || null,
         trial_ends_at: subscriptionData.trialEndsAt?.toISOString() || null,
-        metadata: subscriptionData.metadata || {},
+        // PRD-001: Enhanced subscription fields
+        billing_anchor: subscriptionData.billingAnchor || null,
+        card_brand: subscriptionData.cardBrand || null,
+        card_last_four: subscriptionData.cardLastFour || null,
+        renews_at: subscriptionData.renewsAt?.toISOString() || null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
@@ -115,6 +119,19 @@ export class SubscriptionService {
     }
     if (subscriptionData.metadata !== undefined) {
       updateData.metadata = subscriptionData.metadata;
+    }
+    // PRD-001: Enhanced subscription fields
+    if (subscriptionData.billingAnchor !== undefined) {
+      updateData.billing_anchor = subscriptionData.billingAnchor;
+    }
+    if (subscriptionData.cardBrand !== undefined) {
+      updateData.card_brand = subscriptionData.cardBrand;
+    }
+    if (subscriptionData.cardLastFour !== undefined) {
+      updateData.card_last_four = subscriptionData.cardLastFour;
+    }
+    if (subscriptionData.renewsAt !== undefined) {
+      updateData.renews_at = subscriptionData.renewsAt.toISOString();
     }
 
     const { data, error } = await this.db
@@ -253,6 +270,13 @@ export class SubscriptionService {
       trialEndsAt: attributes.trial_ends_at
         ? new Date(attributes.trial_ends_at)
         : undefined,
+      // PRD-001: Enhanced subscription fields
+      billingAnchor: attributes.billing_anchor ?? undefined,
+      cardBrand: attributes.card_brand || undefined,
+      cardLastFour: attributes.card_last_four || undefined,
+      renewsAt: attributes.renews_at
+        ? new Date(attributes.renews_at)
+        : undefined,
       metadata: {
         product_name: attributes.product_name,
         variant_name: attributes.variant_name,
@@ -276,7 +300,8 @@ export class SubscriptionService {
       expired: 'expired',
       past_due: 'past_due',
       unpaid: 'past_due',
-      on_trial: 'active',
+      on_trial: 'trialing',
+      trialing: 'trialing',
     };
 
     return statusMap[lsStatus] || 'active';
@@ -346,7 +371,7 @@ export class SubscriptionService {
     const totalPages = Math.ceil(total / perPage);
 
     return {
-      subscriptions: (data || []).map(sub => this.formatSubscriptionResponse(sub)),
+      subscriptions: (data || []).map((sub: Record<string, unknown>) => this.formatSubscriptionResponse(sub)),
       pagination: {
         total,
         page,
@@ -766,10 +791,176 @@ export class SubscriptionService {
       cancel_at_period_end: subscription.cancel_at_period_end,
       paused_at: subscription.paused_at,
       cancelled_at: subscription.cancelled_at,
+      trial_ends_at: subscription.trial_ends_at,
+      billing_anchor: subscription.billing_anchor,
+      card_brand: subscription.card_brand,
+      card_last_four: subscription.card_last_four,
+      renews_at: subscription.renews_at,
       created_at: subscription.created_at,
       updated_at: subscription.updated_at,
-      ...(subscription.ends_at && { ends_at: subscription.ends_at }),
-      ...(subscription.resumes_at && { resumes_at: subscription.resumes_at }),
+      ...(subscription.ends_at ? { ends_at: subscription.ends_at } : {}),
+      ...(subscription.resumes_at ? { resumes_at: subscription.resumes_at } : {}),
     };
+  }
+
+  // ========================================================================
+  // Invoice Management Methods (Phase 3 - PRD-001)
+  // ========================================================================
+
+  /**
+   * List invoices for a subscription
+   * @param projectId - Project UUID
+   * @param subscriptionId - Internal subscription UUID
+   * @param page - Page number (default 1)
+   * @param perPage - Items per page (default 10)
+   * @returns List of invoices with pagination
+   */
+  async listSubscriptionInvoices(
+    projectId: string,
+    subscriptionId: string,
+    page: number = 1,
+    perPage: number = 10
+  ): Promise<{
+    invoices: Array<{
+      id: string;
+      billing_reason: string;
+      status: string;
+      status_formatted: string;
+      currency: string;
+      subtotal_cents: number;
+      discount_cents: number;
+      tax_cents: number;
+      total_cents: number;
+      refunded: boolean;
+      refunded_at: string | null;
+      invoice_url: string;
+      created_at: string;
+    }>;
+    pagination: {
+      total: number;
+      page: number;
+      per_page: number;
+      total_pages: number;
+    };
+  }> {
+    // Get subscription to verify ownership and get LS subscription ID
+    const { data: subscription, error: subError } = await this.db
+      .from('subscriptions')
+      .select('*')
+      .eq('id', subscriptionId)
+      .eq('project_id', projectId)
+      .single();
+
+    if (subError || !subscription) {
+      throw new Error('Subscription not found');
+    }
+
+    try {
+      // Fetch invoices from Lemon Squeezy API
+      const response = await withRetry(() =>
+        this.lsClient.getSubscriptionInvoices(subscription.ls_subscription_id, {
+          page,
+          per_page: perPage,
+        })
+      );
+
+      // Format invoices for response
+      const invoices = response.data.map((invoice) => ({
+        id: invoice.id,
+        billing_reason: invoice.attributes.billing_reason,
+        status: invoice.attributes.status,
+        status_formatted: invoice.attributes.status_formatted,
+        currency: invoice.attributes.currency,
+        subtotal_cents: invoice.attributes.subtotal,
+        discount_cents: invoice.attributes.discount_total,
+        tax_cents: invoice.attributes.tax,
+        total_cents: invoice.attributes.total,
+        refunded: invoice.attributes.refunded,
+        refunded_at: invoice.attributes.refunded_at,
+        invoice_url: invoice.attributes.urls.invoice_url,
+        created_at: invoice.attributes.created_at,
+      }));
+
+      return {
+        invoices,
+        pagination: {
+          total: response.meta.page.total,
+          page: response.meta.page.currentPage,
+          per_page: response.meta.page.perPage,
+          total_pages: response.meta.page.lastPage,
+        },
+      };
+    } catch (error) {
+      throw new Error(
+        `Failed to list invoices: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
+  }
+
+  /**
+   * Generate a new invoice for a subscription
+   * @param projectId - Project UUID
+   * @param subscriptionId - Internal subscription UUID
+   * @returns Generated invoice data
+   */
+  async generateSubscriptionInvoice(
+    projectId: string,
+    subscriptionId: string
+  ): Promise<{
+    id: string;
+    billing_reason: string;
+    status: string;
+    status_formatted: string;
+    currency: string;
+    subtotal_cents: number;
+    discount_cents: number;
+    tax_cents: number;
+    total_cents: number;
+    invoice_url: string;
+    created_at: string;
+  }> {
+    // Get subscription to verify ownership and get LS subscription ID
+    const { data: subscription, error: subError } = await this.db
+      .from('subscriptions')
+      .select('*')
+      .eq('id', subscriptionId)
+      .eq('project_id', projectId)
+      .single();
+
+    if (subError || !subscription) {
+      throw new Error('Subscription not found');
+    }
+
+    // Check if subscription is active
+    if (subscription.status !== 'active' && subscription.status !== 'past_due') {
+      throw new Error('Can only generate invoices for active or past_due subscriptions');
+    }
+
+    try {
+      // Generate invoice via Lemon Squeezy API
+      const response = await withRetry(() =>
+        this.lsClient.generateSubscriptionInvoice(subscription.ls_subscription_id)
+      );
+
+      const invoice = response.data;
+
+      return {
+        id: invoice.id,
+        billing_reason: invoice.attributes.billing_reason,
+        status: invoice.attributes.status,
+        status_formatted: invoice.attributes.status_formatted,
+        currency: invoice.attributes.currency,
+        subtotal_cents: invoice.attributes.subtotal,
+        discount_cents: invoice.attributes.discount_total,
+        tax_cents: invoice.attributes.tax,
+        total_cents: invoice.attributes.total,
+        invoice_url: invoice.attributes.urls.invoice_url,
+        created_at: invoice.attributes.created_at,
+      };
+    } catch (error) {
+      throw new Error(
+        `Failed to generate invoice: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
   }
 }

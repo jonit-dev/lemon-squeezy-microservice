@@ -4,7 +4,6 @@
  */
 
 import { apiKeyService } from '../services/api-keys.js';
-import type { AuthenticatedRequest } from '../types/index.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 
 /**

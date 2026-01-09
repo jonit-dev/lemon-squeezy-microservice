@@ -387,10 +387,11 @@ export class MockSupabaseClient {
 
           // Apply sorting
           if (orderBy) {
+            const { field, ascending } = orderBy;
             items.sort((a: any, b: any) => {
-              const aVal = a[orderBy.field];
-              const bVal = b[orderBy.field];
-              return orderBy.ascending
+              const aVal = a[field];
+              const bVal = b[field];
+              return ascending
                 ? aVal > bVal ? 1 : -1
                 : aVal < bVal ? 1 : -1;
             });

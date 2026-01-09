@@ -6,6 +6,7 @@ import {
   subscriptionCancelRequestSchema,
   subscriptionPauseRequestSchema,
   subscriptionChangePlanRequestSchema,
+  invoiceListQuerySchema,
   formatZodError,
 } from '../validators/subscription.js';
 import type {
@@ -13,6 +14,7 @@ import type {
   SubscriptionCancelRequest,
   SubscriptionPauseRequest,
   SubscriptionChangePlanRequest,
+  InvoiceListQuery,
 } from '../validators/subscription.js';
 import { logger } from '../utils/logger.js';
 
@@ -23,6 +25,8 @@ import { logger } from '../utils/logger.js';
  * - POST /v1/subscriptions/:id/resume - Resume subscription
  * - POST /v1/subscriptions/:id/pause - Pause subscription
  * - POST /v1/subscriptions/:id/change - Change plan
+ * - GET /v1/subscriptions/:id/invoices - List subscription invoices
+ * - POST /v1/subscriptions/:id/invoices - Generate subscription invoice
  */
 
 /**
@@ -405,6 +409,150 @@ export async function subscriptionRoutes(fastify: FastifyInstance) {
         }
 
         logger.error({ error, subscriptionId: request.params.id }, 'Error changing subscription plan');
+        return reply.status(500).send({
+          error: 'internal_error',
+          message: 'An unexpected error occurred',
+        });
+      }
+    }
+  );
+
+  /**
+   * GET /v1/subscriptions/:id/invoices
+   * List invoices for a subscription
+   */
+  fastify.get(
+    '/v1/subscriptions/:id/invoices',
+    async (
+      request: FastifyRequest<{
+        Params: { id: string };
+        Querystring: InvoiceListQuery;
+      }>,
+      reply: FastifyReply
+    ) => {
+      try {
+        // Get authenticated project from request
+        const project = (request as any).project;
+        if (!project) {
+          return reply.status(401).send({
+            error: 'unauthorized',
+            message: 'Missing or invalid API key',
+          });
+        }
+
+        const projectId = project.id;
+        const subscriptionId = request.params.id;
+
+        // Validate query parameters
+        const validationResult = invoiceListQuerySchema.safeParse(request.query);
+        if (!validationResult.success) {
+          const errorMessage = formatZodError(validationResult.error);
+          logger.warn({ error: errorMessage }, 'Invoice list validation failed');
+          return reply.status(400).send({
+            error: 'validation_error',
+            message: errorMessage,
+            details: validationResult.error.errors,
+          });
+        }
+
+        const { page, per_page } = validationResult.data;
+
+        // Get invoices
+        const db = getSupabaseClient();
+        const subscriptionService = new SubscriptionService(db);
+
+        const result = await subscriptionService.listSubscriptionInvoices(
+          projectId,
+          subscriptionId,
+          page,
+          per_page
+        );
+
+        logger.info(
+          { projectId, subscriptionId, count: result.invoices.length, page, perPage: per_page },
+          'Subscription invoices listed successfully'
+        );
+
+        return reply.status(200).send(result);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+
+        // Determine error type
+        if (errorMessage.includes('not found')) {
+          return reply.status(404).send({
+            error: 'not_found',
+            message: errorMessage,
+          });
+        }
+
+        logger.error({ error, subscriptionId: request.params.id }, 'Error listing subscription invoices');
+        return reply.status(500).send({
+          error: 'internal_error',
+          message: 'An unexpected error occurred',
+        });
+      }
+    }
+  );
+
+  /**
+   * POST /v1/subscriptions/:id/invoices
+   * Generate an invoice for a subscription
+   */
+  fastify.post(
+    '/v1/subscriptions/:id/invoices',
+    async (
+      request: FastifyRequest<{
+        Params: { id: string };
+      }>,
+      reply: FastifyReply
+    ) => {
+      try {
+        // Get authenticated project from request
+        const project = (request as any).project;
+        if (!project) {
+          return reply.status(401).send({
+            error: 'unauthorized',
+            message: 'Missing or invalid API key',
+          });
+        }
+
+        const projectId = project.id;
+        const subscriptionId = request.params.id;
+
+        // Generate invoice
+        const db = getSupabaseClient();
+        const subscriptionService = new SubscriptionService(db);
+
+        const result = await subscriptionService.generateSubscriptionInvoice(
+          projectId,
+          subscriptionId
+        );
+
+        logger.info(
+          { projectId, subscriptionId, invoiceId: result.id },
+          'Subscription invoice generated successfully'
+        );
+
+        return reply.status(201).send(result);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+
+        // Determine error type
+        if (errorMessage.includes('not found')) {
+          return reply.status(404).send({
+            error: 'not_found',
+            message: errorMessage,
+          });
+        }
+
+        if (errorMessage.includes('Can only generate')) {
+          return reply.status(400).send({
+            error: 'invalid_state',
+            message: errorMessage,
+          });
+        }
+
+        logger.error({ error, subscriptionId: request.params.id }, 'Error generating subscription invoice');
         return reply.status(500).send({
           error: 'internal_error',
           message: 'An unexpected error occurred',

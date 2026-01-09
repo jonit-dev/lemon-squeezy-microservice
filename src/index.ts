@@ -8,8 +8,6 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import crypto from 'crypto';
-import { createClient } from '@supabase/supabase-js';
-import { Redis } from 'ioredis';
 import { logger } from './utils/logger.js';
 import { getSupabaseClient } from './db/client.js';
 import { getRedisConnection, closeRedisConnection } from './queue/connection.js';
@@ -17,7 +15,6 @@ import {
   initializeQueues,
   closeQueues,
   getWebhookQueue,
-  getQueueStats,
 } from './queue/index.js';
 import { Database } from './types/database.js';
 import { authMiddleware } from './middleware/auth.js';
@@ -31,7 +28,6 @@ import { subscriptionRoutes } from './routes/subscriptions.js';
 import { transactionRoutes } from './routes/transactions.js';
 import { customerRoutes } from './routes/customers.js';
 import { registerWebhookRoutes } from './routes/webhooks/lemonsqueezy.js';
-import projectRoutes from './routes/projects.js';
 
 /**
  * Generate a unique request ID
@@ -58,11 +54,11 @@ async function createApp() {
 
   // Initialize Redis connection
   const redis = getRedisConnection();
-  app.decorate('redis', redis);
+  app.decorate('redis', redis as any);
 
   // Initialize webhook queue
   const webhookQueue = getWebhookQueue();
-  app.decorate('webhookQueue', webhookQueue);
+  app.decorate('webhookQueue', webhookQueue as any);
 
   // Register global plugins
   await app.register(cors, {
@@ -194,8 +190,6 @@ async function createApp() {
 
     // Custom error response for rate limit exceeded
     errorResponseBuilder: rateLimitErrorResponseBuilder,
-    // Set the status code for rate limit errors
-    statusCode: 429,
 
     // Add rate limit headers to all responses
     addHeaders: {
@@ -207,7 +201,7 @@ async function createApp() {
   });
 
   // Add custom request logging hook
-  app.addHook('onRequest', async (request, reply) => {
+  app.addHook('onRequest', async (request, _reply) => {
     request.startTime = Date.now();
   });
 
@@ -251,7 +245,7 @@ async function createApp() {
   // Register admin routes (separate authentication, with rate limiting)
   await app.register(async function (fastify) {
     // Convert Express router to Fastify routes
-    fastify.all('/admin/*', async (request, reply) => {
+    fastify.all('/admin/*', async (_request, reply) => {
       // For now, return a simple response
       // TODO: Convert Express routes to Fastify
       return reply.status(501).send({
@@ -270,7 +264,6 @@ async function createApp() {
       const response = rateLimitErrorResponseBuilder(request, {
         limit: 100, // default from rate limit config
         ttl: 60000, // 1 minute in ms
-        ...error.context, // use actual context if available
       });
       return reply.status(429).send(response);
     }
@@ -283,7 +276,7 @@ async function createApp() {
       requestId: request.id,
     }, 'Unhandled error');
 
-    reply.status(error.statusCode || 500).send({
+    return reply.status(error.statusCode || 500).send({
       success: false,
       error: {
         code: error.code || 'INTERNAL_ERROR',

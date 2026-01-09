@@ -334,3 +334,63 @@ export function formatZodError(error: z.ZodError): string {
     })
     .join(', ');
 }
+
+// ============================================================================
+// Invoice Validators (PRD-001 Phase 3)
+// ============================================================================
+
+/**
+ * Invoice list query schema
+ */
+export const invoiceListQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  per_page: z.coerce.number().int().positive().max(100).default(10),
+  status: z.enum(['pending', 'paid', 'void', 'refunded']).optional(),
+});
+
+/**
+ * Type for invoice list query
+ */
+export type InvoiceListQuery = z.infer<typeof invoiceListQuerySchema>;
+
+/**
+ * Invoice response schema
+ */
+export const invoiceResponseSchema = z.object({
+  id: z.string(),
+  billing_reason: z.string(),
+  status: z.string(),
+  status_formatted: z.string(),
+  currency: z.string(),
+  subtotal_cents: z.number(),
+  discount_cents: z.number(),
+  tax_cents: z.number(),
+  total_cents: z.number(),
+  refunded: z.boolean().optional(),
+  refunded_at: z.string().nullable().optional(),
+  invoice_url: z.string().url(),
+  created_at: z.string().datetime(),
+});
+
+/**
+ * Type for invoice response
+ */
+export type InvoiceResponse = z.infer<typeof invoiceResponseSchema>;
+
+/**
+ * Invoices list response schema
+ */
+export const invoicesListResponseSchema = z.object({
+  invoices: z.array(invoiceResponseSchema),
+  pagination: z.object({
+    total: z.number(),
+    page: z.number(),
+    per_page: z.number(),
+    total_pages: z.number(),
+  }),
+});
+
+/**
+ * Type for invoices list response
+ */
+export type InvoicesListResponse = z.infer<typeof invoicesListResponseSchema>;

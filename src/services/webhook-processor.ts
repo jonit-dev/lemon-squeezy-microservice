@@ -375,6 +375,102 @@ export class WebhookProcessor {
   }
 
   /**
+   * Process subscription.unpaused event
+   * Triggered when a paused subscription is unpaused and payment collection resumes
+   */
+  async processSubscriptionUnpaused(
+    payload: LSWebhookPayload
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const projectId = this.extractProjectId(payload.meta.custom_data);
+
+      await this.subscriptionService.updateSubscription(
+        projectId,
+        String(payload.data.id),
+        {
+          status: 'active',
+          pausedAt: undefined,
+        }
+      );
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Process subscription.payment_success event
+   * Triggered when a subscription payment is successful (distinct from renewed)
+   */
+  async processSubscriptionPaymentSuccess(
+    payload: LSWebhookPayload
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const data = payload.data.attributes as LSSubscriptionAttributes;
+      const projectId = this.extractProjectId(payload.meta.custom_data);
+
+      // Parse subscription data to get updated status and period info
+      const subscriptionData = this.subscriptionService.parseSubscriptionData(data);
+
+      // Update subscription with latest data
+      await this.subscriptionService.updateSubscription(
+        projectId,
+        String(payload.data.id),
+        {
+          status: subscriptionData.status,
+          currentPeriodStart: subscriptionData.currentPeriodStart,
+          currentPeriodEnd: subscriptionData.currentPeriodEnd,
+          renewsAt: subscriptionData.renewsAt,
+        }
+      );
+
+      // Trigger payment success email (non-blocking)
+      handleWebhookEmailNotification(payload as any, projectId).catch((emailError) => {
+        console.error('Failed to send subscription payment success email:', emailError);
+      });
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
+   * Process subscription.payment_refunded event
+   * Triggered when a subscription payment is refunded
+   */
+  async processSubscriptionPaymentRefunded(
+    payload: LSWebhookPayload
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const projectId = this.extractProjectId(payload.meta.custom_data);
+
+      // Note: Refund of a subscription payment may or may not affect the subscription status
+      // The subscription might remain active if it's a partial refund or a goodwill refund
+      // We log the event but don't automatically cancel the subscription
+
+      // Trigger refund email notification (non-blocking)
+      handleWebhookEmailNotification(payload as any, projectId).catch((emailError) => {
+        console.error('Failed to send subscription payment refunded email:', emailError);
+      });
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  }
+
+  /**
    * Process subscription.renewed event
    * Triggered when a subscription renews successfully
    */
@@ -485,11 +581,20 @@ export class WebhookProcessor {
         case 'subscription.resumed':
           result = await this.processSubscriptionResumed(payload);
           break;
+        case 'subscription.unpaused':
+          result = await this.processSubscriptionUnpaused(payload);
+          break;
         case 'subscription.payment_failed':
           result = await this.processSubscriptionPaymentFailed(payload);
           break;
         case 'subscription.payment_recovered':
           result = await this.processSubscriptionPaymentRecovered(payload);
+          break;
+        case 'subscription.payment_success':
+          result = await this.processSubscriptionPaymentSuccess(payload);
+          break;
+        case 'subscription.payment_refunded':
+          result = await this.processSubscriptionPaymentRefunded(payload);
           break;
         case 'subscription.renewed':
           result = await this.processSubscriptionRenewed(payload);

@@ -147,6 +147,136 @@ export class LemonSqueezyClient {
     // Parse subscription ID from endpoint like /subscriptions/ls_sub_123
     const subscriptionMatch = endpoint.match(/\/subscriptions\/([^/]+)/);
     const variantMatch = endpoint.match(/\/variants\/([^/]+)/);
+    const invoiceListMatch = endpoint.match(/\/subscription-invoices\?/);
+    const invoiceMatch = endpoint.match(/\/subscription-invoices\/([^/]+)/);
+    const invoiceCreateMatch = endpoint.match(/\/subscription-invoices$/) && method === 'POST';
+
+    // Handle subscription invoice operations
+    if (invoiceCreateMatch) {
+      const invoiceId = `inv_${uuidv4()}`;
+      return {
+        data: {
+          id: invoiceId,
+          type: 'subscription-invoices',
+          attributes: {
+            subscription_id: 123456,
+            store_id: 1,
+            billing_reason: 'initial',
+            card_brand: 'visa',
+            card_last_four: '4242',
+            currency: 'USD',
+            currency_rate: '1.00',
+            subtotal: 2999,
+            discount_total: 0,
+            tax: 0,
+            total: 2999,
+            subtotal_usd: 2999,
+            discount_total_usd: 0,
+            tax_usd: 0,
+            total_usd: 2999,
+            status: 'paid',
+            status_formatted: 'Paid',
+            refunded: false,
+            refunded_at: null,
+            urls: {
+              invoice_url: `https://mock.lemonsqueezy.com/invoice/${invoiceId}`,
+            },
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            test_mode: true,
+          },
+        },
+      } as T;
+    }
+
+    if (invoiceListMatch) {
+      return {
+        data: [
+          {
+            id: `inv_${uuidv4()}`,
+            type: 'subscription-invoices',
+            attributes: {
+              subscription_id: 123456,
+              store_id: 1,
+              billing_reason: 'initial',
+              card_brand: 'visa',
+              card_last_four: '4242',
+              currency: 'USD',
+              currency_rate: '1.00',
+              subtotal: 2999,
+              discount_total: 0,
+              tax: 0,
+              total: 2999,
+              subtotal_usd: 2999,
+              discount_total_usd: 0,
+              tax_usd: 0,
+              total_usd: 2999,
+              status: 'paid',
+              status_formatted: 'Paid',
+              refunded: false,
+              refunded_at: null,
+              urls: {
+                invoice_url: 'https://mock.lemonsqueezy.com/invoice/mock_1',
+              },
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              test_mode: true,
+            },
+          },
+        ],
+        meta: {
+          page: {
+            currentPage: 1,
+            from: 1,
+            lastPage: 1,
+            perPage: 10,
+            to: 1,
+            total: 1,
+          },
+        },
+        links: {
+          first: 'https://api.lemonsqueezy.com/v1/subscription-invoices?page=1',
+          last: 'https://api.lemonsqueezy.com/v1/subscription-invoices?page=1',
+        },
+      } as T;
+    }
+
+    if (invoiceMatch) {
+      const invoiceId = invoiceMatch[1];
+      return {
+        data: {
+          id: invoiceId,
+          type: 'subscription-invoices',
+          attributes: {
+            subscription_id: 123456,
+            store_id: 1,
+            billing_reason: 'renewal',
+            card_brand: 'visa',
+            card_last_four: '4242',
+            currency: 'USD',
+            currency_rate: '1.00',
+            subtotal: 2999,
+            discount_total: 0,
+            tax: 0,
+            total: 2999,
+            subtotal_usd: 2999,
+            discount_total_usd: 0,
+            tax_usd: 0,
+            total_usd: 2999,
+            status: 'paid',
+            status_formatted: 'Paid',
+            refunded: false,
+            refunded_at: null,
+            urls: {
+              invoice_url: `https://mock.lemonsqueezy.com/invoice/${invoiceId}`,
+            },
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            test_mode: true,
+          },
+        },
+      } as T;
+    }
 
     // Handle subscription operations
     if (subscriptionMatch) {
@@ -350,6 +480,120 @@ export class LemonSqueezyClient {
   async getVariant(variantId: string): Promise<any> {
     return this.request(`/variants/${variantId}`);
   }
+
+  /**
+   * Get subscription invoices
+   * @param subscriptionId - Lemon Squeezy subscription ID
+   * @param params - Optional query parameters
+   * @returns List of invoices for the subscription
+   */
+  async getSubscriptionInvoices(
+    subscriptionId: string,
+    params?: {
+      page?: number;
+      per_page?: number;
+      status?: string;
+    }
+  ): Promise<LSInvoicesResponse> {
+    // Build query string
+    const queryParams = new URLSearchParams();
+    queryParams.set('filter[subscription_id]', subscriptionId);
+    if (params?.page) queryParams.set('page[number]', String(params.page));
+    if (params?.per_page) queryParams.set('page[size]', String(params.per_page));
+    if (params?.status) queryParams.set('filter[status]', params.status);
+
+    return this.request<LSInvoicesResponse>(`/subscription-invoices?${queryParams.toString()}`);
+  }
+
+  /**
+   * Generate a subscription invoice
+   * @param subscriptionId - Lemon Squeezy subscription ID
+   * @returns Generated invoice data
+   */
+  async generateSubscriptionInvoice(subscriptionId: string): Promise<LSInvoiceResponse> {
+    return this.request<LSInvoiceResponse>('/subscription-invoices', {
+      method: 'POST',
+      body: JSON.stringify({
+        data: {
+          type: 'subscription-invoices',
+          relationships: {
+            subscription: {
+              data: {
+                type: 'subscriptions',
+                id: subscriptionId,
+              },
+            },
+          },
+        },
+      }),
+    });
+  }
+
+  /**
+   * Get a single subscription invoice
+   * @param invoiceId - Lemon Squeezy invoice ID
+   * @returns Invoice data
+   */
+  async getSubscriptionInvoice(invoiceId: string): Promise<LSInvoiceResponse> {
+    return this.request<LSInvoiceResponse>(`/subscription-invoices/${invoiceId}`);
+  }
+}
+
+/**
+ * Lemon Squeezy Invoice types
+ */
+export interface LSInvoice {
+  id: string;
+  type: string;
+  attributes: {
+    subscription_id: number;
+    store_id: number;
+    billing_reason: string;
+    card_brand: string;
+    card_last_four: string;
+    currency: string;
+    currency_rate: string;
+    subtotal: number;
+    discount_total: number;
+    tax: number;
+    total: number;
+    subtotal_usd: number;
+    discount_total_usd: number;
+    tax_usd: number;
+    total_usd: number;
+    status: string;
+    status_formatted: string;
+    refunded: boolean;
+    refunded_at: string | null;
+    urls: {
+      invoice_url: string;
+    };
+    created_at: string;
+    updated_at: string;
+    test_mode: boolean;
+  };
+}
+
+export interface LSInvoicesResponse {
+  data: LSInvoice[];
+  meta: {
+    page: {
+      currentPage: number;
+      from: number;
+      lastPage: number;
+      perPage: number;
+      to: number;
+      total: number;
+    };
+  };
+  links: {
+    first: string;
+    last: string;
+  };
+}
+
+export interface LSInvoiceResponse {
+  data: LSInvoice;
 }
 
 /**
