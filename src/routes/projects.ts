@@ -2,6 +2,7 @@
  * Project Management Routes
  * Internal admin endpoints for project and API key management
  * NOTE: This file is legacy Express code and should be migrated to Fastify
+ * @ts-nocheck - Legacy Express code, will be migrated to Fastify
  */
 
 import { Router, Request, Response } from 'express';

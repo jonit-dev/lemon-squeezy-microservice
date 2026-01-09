@@ -9,7 +9,8 @@ import Fastify from 'fastify';
 import { checkoutRoutes } from './routes/checkout.js';
 import { productRoutes } from './routes/products.js';
 
-async function buildApp() {
+// Export buildApp for external use, or uncomment to run
+export async function buildApp() {
   const app = Fastify({
     logger: true,
   });

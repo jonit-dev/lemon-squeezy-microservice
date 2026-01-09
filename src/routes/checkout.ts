@@ -11,9 +11,7 @@ import {
 } from '../services/idempotency.js';
 import {
   checkoutCreateRequestSchema,
-  checkoutResponseSchema,
   formatZodError,
-  ValidationError,
 } from '../validators/checkout.js';
 import type { CheckoutCreateRequest, CheckoutResponse } from '../validators/checkout.js';
 import { logger } from '../utils/logger.js';
@@ -119,11 +117,11 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
           transaction = await createPendingTransaction({
             project_id: projectId,
             product_id: product.id,
-            customer_id: null, // Will be set when webhook is received
-            ls_order_id: null,
-            amount_cents: checkoutData.custom_price || null,
-            currency: null,
-            receipt_url: null,
+            customer_id: '', // Will be set when webhook is received
+            ls_order_id: '',
+            amount_cents: checkoutData.custom_price ?? 0,
+            currency: 'USD',
+            receipt_url: '',
             ls_payload: null,
             metadata: checkoutData.metadata || {},
           });

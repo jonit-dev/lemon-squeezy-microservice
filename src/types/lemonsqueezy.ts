@@ -37,7 +37,7 @@ export interface LSWebhookPayload {
       order?: { data: { id: string; type: string } };
       'first-subscription-item'?: { data: { id: string; type: string } };
     };
-  };
+  } & Record<string, unknown>;
 }
 
 /**

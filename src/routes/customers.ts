@@ -84,6 +84,7 @@ export async function customerRoutes(fastify: FastifyInstance) {
             }
 
             customer = {
+              id: newCustomer.id as string,
               lsCustomerId: newCustomer.ls_customer_id,
               email: newCustomer.email,
               name: newCustomer.name || '',

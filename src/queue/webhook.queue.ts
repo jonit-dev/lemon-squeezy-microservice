@@ -93,19 +93,19 @@ export function getWebhookQueue(): Queue<WebhookDeliveryJobData> | MockQueue<Web
       logger.error('Webhook queue error:', error);
     });
 
-    webhookQueue.on('waiting', (job: any) => {
+    (webhookQueue as any).on('waiting', (job: any) => {
       logger.debug('Webhook job ' + (job?.id || 'unknown') + ' is waiting');
     });
 
-    webhookQueue.on('active', (job: any) => {
+    (webhookQueue as any).on('active', (job: any) => {
       logger.info('Webhook job ' + (job?.id || 'unknown') + ' is now active (attempt ' + ((job?.attemptsMade ?? 0) + 1) + ')');
     });
 
-    webhookQueue.on('completed', (job: any) => {
+    (webhookQueue as any).on('completed', (job: any) => {
       logger.info('Webhook job ' + (job?.id || 'unknown') + ' completed successfully after ' + (job?.attemptsMade ?? 0) + ' attempts');
     });
 
-    webhookQueue.on('failed', (job: any, error: Error) => {
+    (webhookQueue as any).on('failed', (job: any, error: Error) => {
       if (job) {
         logger.error('Webhook job ' + job.id + ' failed after ' + job.attemptsMade + ' attempts:', error.message);
       }

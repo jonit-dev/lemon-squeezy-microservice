@@ -15,6 +15,7 @@ vi.mock('dotenv', () => ({
 
 describe('Environment Validation', () => {
   const originalEnv = process.env;
+  const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
   beforeEach(() => {
     // Reset modules to ensure fresh env validation
@@ -28,10 +29,15 @@ describe('Environment Validation', () => {
     }));
     // Start with a clean slate
     process.env = {};
+    consoleErrorSpy.mockClear();
   });
 
   afterEach(() => {
     process.env = originalEnv;
+  });
+
+  afterAll(() => {
+    consoleErrorSpy.mockRestore();
   });
 
   describe('Required Environment Variables', () => {

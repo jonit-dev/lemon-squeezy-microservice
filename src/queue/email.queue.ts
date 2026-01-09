@@ -224,26 +224,27 @@ export function resetEmailQueue(): void {
 export function setupEmailQueueEventHandlers(): void {
   const queue = getEmailQueue();
 
-  queue.on('waiting', (job: Job<EmailJobData> | undefined) => {
+  // Cast to any to bypass BullMQ type restrictions for event listeners
+  (queue as any).on('waiting', (job: Job<EmailJobData> | undefined) => {
     logger.debug('Email job waiting', { jobId: job?.id });
   });
 
-  queue.on('active', (job: Job<EmailJobData> | undefined) => {
+  (queue as any).on('active', (job: Job<EmailJobData> | undefined) => {
     logger.debug('Email job processing', { jobId: job?.id });
   });
 
-  queue.on('completed', (job: Job<EmailJobData> | undefined) => {
+  (queue as any).on('completed', (job: Job<EmailJobData> | undefined) => {
     logger.info('Email job completed', { jobId: job?.id });
   });
 
-  queue.on('failed', (job: Job<EmailJobData> | undefined, err: Error) => {
+  (queue as any).on('failed', (job: Job<EmailJobData> | undefined, err: Error) => {
     logger.error('Email job failed', {
       jobId: job?.id,
       error: err.message,
     });
   });
 
-  queue.on('stalled', (job: Job<EmailJobData> | undefined) => {
+  (queue as any).on('stalled', (job: Job<EmailJobData> | undefined) => {
     logger.warn('Email job stalled', { jobId: job?.id });
   });
 }

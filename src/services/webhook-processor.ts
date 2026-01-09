@@ -336,7 +336,6 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const data = payload.data.attributes as LSSubscriptionAttributes;
       const projectId = this.extractProjectId(payload.meta.custom_data);
 
       await this.subscriptionService.cancelSubscription(
@@ -365,8 +364,6 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const _data = payload.data.attributes as LSSubscriptionAttributes;
-
       await this.subscriptionService.updateSubscription(
         this.extractProjectId(payload.meta.custom_data),
         String(payload.data.id),
@@ -420,8 +417,6 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const _data = payload.data.attributes as LSSubscriptionAttributes;
-
       await this.subscriptionService.updateSubscription(
         this.extractProjectId(payload.meta.custom_data),
         String(payload.data.id),
@@ -479,8 +474,6 @@ export class WebhookProcessor {
     payload: LSWebhookPayload
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const _data = payload.data.attributes as LSSubscriptionAttributes;
-
       await this.subscriptionService.updateSubscription(
         this.extractProjectId(payload.meta.custom_data),
         String(payload.data.id),

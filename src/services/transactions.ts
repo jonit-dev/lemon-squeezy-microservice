@@ -3,8 +3,10 @@ import { logger } from '../utils/logger.js';
 import type { Transaction } from '../types/database.js';
 
 // Insert type (all fields optional except what's needed for insert)
-export type TransactionInsert = Omit<Transaction, 'id' | 'created_at' | 'updated_at'> & {
+export type TransactionInsert = Omit<Transaction, 'id' | 'created_at' | 'updated_at' | 'status' | 'refunded_amount_cents'> & {
   id?: string;
+  status?: 'pending' | 'paid' | 'refunded' | 'failed';
+  refunded_amount_cents?: number;
   created_at?: string;
   updated_at?: string;
 };
