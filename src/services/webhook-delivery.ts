@@ -129,7 +129,7 @@ export async function handleDeliverySuccess(
 ): Promise<void> {
   const supabase = getSupabaseClient();
 
-  const { error } = await supabase
+  const { error } = await (supabase
     .from('webhook_deliveries')
     .update({
       status: 'delivered',
@@ -138,7 +138,7 @@ export async function handleDeliverySuccess(
       last_error: null,
       next_retry_at: null,
     })
-    .eq('idempotency_key', idempotencyKey);
+    .eq('idempotency_key', idempotencyKey) as any);
 
   if (error) {
     logger.error('Failed to update webhook delivery status: ' + error.message);
@@ -189,7 +189,7 @@ export async function handleDeliveryFailure(
   const nextRetryAt = new Date(Date.now() + backoffMinutes * 60 * 1000).toISOString();
 
   // Update delivery record
-  const { error: updateError } = await supabase
+  const { error: updateError } = await (supabase
     .from('webhook_deliveries')
     .update({
       attempts: newAttempts,
@@ -197,7 +197,7 @@ export async function handleDeliveryFailure(
       last_status_code: statusCode || null,
       next_retry_at: nextRetryAt,
     })
-    .eq('idempotency_key', idempotencyKey);
+    .eq('idempotency_key', idempotencyKey) as any);
 
   if (updateError) {
     logger.error('Failed to update webhook delivery failure: ' + updateError.message);
@@ -219,14 +219,14 @@ export async function moveToDeadLetter(
 ): Promise<void> {
   const supabase = getSupabaseClient();
 
-  const { error: updateError } = await supabase
+  const { error: updateError } = await (supabase
     .from('webhook_deliveries')
     .update({
       status: 'failed',
       last_error: error + ' (Max retries exceeded)',
       next_retry_at: null,
     })
-    .eq('idempotency_key', idempotencyKey);
+    .eq('idempotency_key', idempotencyKey) as any);
 
   if (updateError) {
     logger.error('Failed to move webhook to dead letter: ' + updateError.message);

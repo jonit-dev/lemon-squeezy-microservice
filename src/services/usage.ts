@@ -89,20 +89,15 @@ export class UsageService {
 
     // Consume credits if requested
     if (consumeCredits) {
-      try {
-        const consumeResult = await this.creditService.consumeCredits({
-          projectId,
-          customerId,
-          amount: quantity,
-          description: description || `Usage: ${action}`,
-          metadata: { action, ...metadata },
-        });
-        creditsConsumed = consumeResult.consumed;
-        remainingCredits = consumeResult.remaining.total_available;
-      } catch (error) {
-        // Re-throw insufficient credits error
-        throw error;
-      }
+      const consumeResult = await this.creditService.consumeCredits({
+        projectId,
+        customerId,
+        amount: quantity,
+        description: description || `Usage: ${action}`,
+        metadata: { action, ...metadata },
+      });
+      creditsConsumed = consumeResult.consumed;
+      remainingCredits = consumeResult.remaining.total_available;
     }
 
     // Create usage record in database

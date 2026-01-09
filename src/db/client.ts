@@ -273,7 +273,7 @@ export class MockSupabaseClient {
     const tableData = this.data.get(table) || new Map();
 
     // Move state outside buildQuery so it persists across chained calls
-    let filters: Array<{ field: string; value: any; operator: 'eq' | 'gte' | 'gt' | 'lte' | 'lt' }> = [];
+    const filters: Array<{ field: string; value: any; operator: 'eq' | 'gte' | 'gt' | 'lte' | 'lt' }> = [];
     let orderBy: { field: string; ascending: boolean } | null = null;
     let rangeLimit: { offset: number; limit: number } | null = null;
     let limitCount: number | null = null;

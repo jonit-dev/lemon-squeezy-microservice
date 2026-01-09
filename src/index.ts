@@ -19,6 +19,7 @@ import {
 import { Database } from './types/database.js';
 import { authMiddleware } from './middleware/auth.js';
 import { isMockMode } from './config/env.js';
+import { runMigrations } from './db/migrate.js';
 
 // Route modules
 import { healthRoutes } from './routes/health.js';
@@ -357,6 +358,9 @@ async function startServer() {
   try {
     // Initialize queues and workers
     await initializeQueues();
+
+    // Run database migrations
+    await runMigrations();
 
     // Create Fastify app
     const app = await createApp();

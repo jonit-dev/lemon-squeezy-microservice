@@ -208,7 +208,7 @@ export async function getTransactionsByCustomer(
       query = query.eq('status', status);
     }
 
-    const { data, error } = await query;
+    const { data, error } = await (query as any);
 
     if (error) {
       throw error;
@@ -253,7 +253,7 @@ export async function getTransactionsByProduct(
       query = query.eq('status', status);
     }
 
-    const { data, error } = await query;
+    const { data, error } = await (query as any);
 
     if (error) {
       throw error;

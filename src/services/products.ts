@@ -72,7 +72,7 @@ export async function getProductsByProject(
       query = query.eq('type', type);
     }
 
-    const { data, error } = await query.order('created_at', { ascending: true });
+    const { data, error } = await (query.order('created_at', { ascending: true }) as any);
 
     if (error) {
       throw error;

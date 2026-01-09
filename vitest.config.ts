@@ -6,6 +6,8 @@ export default defineConfig({
     environment: 'node',
     include: [
       'src/__tests__/**/*.test.ts', // Unit tests
+      'src/**/*.spec.ts', // Spec tests
+      'tests/unit/**/*.spec.ts', // Unit spec tests
       'tests/integration/**/*.test.ts', // Integration tests
     ],
     exclude: [

@@ -1,8 +1,8 @@
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-nocheck - Legacy Express code, will be migrated to Fastify
 /**
  * Project Management Routes
  * Internal admin endpoints for project and API key management
- * NOTE: This file is legacy Express code and should be migrated to Fastify
- * @ts-nocheck - Legacy Express code, will be migrated to Fastify
  */
 
 import { Router, Request, Response } from 'express';
@@ -224,7 +224,7 @@ router.get('/projects', async (req: Request, res: Response) => {
     const { userId, status, environment, limit, offset } = validationResult.data;
 
     // Fetch projects
-    let projects = await projectRepository.find({
+    const projects = await projectRepository.find({
       userId,
       status,
       environment,

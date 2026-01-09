@@ -112,22 +112,24 @@ export async function customerRoutes(fastify: FastifyInstance) {
           });
         }
 
+        const customerId = await getCustomerIdByExternalId(db, projectId, externalId);
+
         // Get customer's subscriptions and transactions
-        const { data: subscriptions } = await db
+        const { data: subscriptions } = await (db
           .from('subscriptions')
           .select('*, product:products!inner(name, type)')
-          .eq('customer_id', await getCustomerIdByExternalId(db, projectId, externalId))
-          .order('created_at', { ascending: false });
+          .eq('customer_id', customerId)
+          .order('created_at', { ascending: false }) as any);
 
-        const { data: transactions } = await db
+        const { data: transactions } = await (db
           .from('transactions')
           .select('*, product:products!inner(name, type, credits_amount)')
-          .eq('customer_id', await getCustomerIdByExternalId(db, projectId, externalId))
-          .order('created_at', { ascending: false });
+          .eq('customer_id', customerId)
+          .order('created_at', { ascending: false }) as any);
 
         // Format response
         const response = {
-          id: await getCustomerIdByExternalId(db, projectId, externalId),
+          id: customerId,
           external_id: externalId,
           email: customer.email,
           name: customer.name || null,

@@ -91,7 +91,7 @@ export async function transactionRoutes(fastify: FastifyInstance) {
         const offset = (page - 1) * per_page;
         query = query.range(offset, offset + per_page - 1);
 
-        const { data, error, count } = await query;
+        const { data, error, count } = await (query as any);
 
         if (error) {
           throw new Error(`Failed to get transactions: ${error.message}`);
@@ -101,7 +101,7 @@ export async function transactionRoutes(fastify: FastifyInstance) {
         const totalPages = Math.ceil(total / per_page);
 
         // Format transactions for response
-        const transactions = (data || []).map(tx => ({
+        const transactions = (data || []).map((tx: any) => ({
           id: tx.id,
           customer_id: tx.customer_id,
           product: tx.product ? {

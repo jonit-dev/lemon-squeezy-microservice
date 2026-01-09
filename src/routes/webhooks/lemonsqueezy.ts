@@ -97,7 +97,7 @@ export async function registerWebhookRoutes(
         }
 
         // Extract event type
-        const eventType = extractEventType(payload);
+        const eventType = extractEventType(payload as any);
 
         if (!isValidEventType(eventType)) {
           app.log.error({ error: 'Unknown event type', eventType });

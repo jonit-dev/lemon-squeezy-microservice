@@ -17,6 +17,7 @@ const createMockDb = () => ({
   upsert: vi.fn().mockReturnThis(),
   update: vi.fn().mockReturnThis(),
   eq: vi.fn().mockReturnThis(),
+  or: vi.fn().mockReturnThis(),
   single: vi.fn().mockResolvedValue({ data: { id: 'sub_123', project_id: 'proj_123' }, error: null }),
   onConflict: vi.fn(),
 });

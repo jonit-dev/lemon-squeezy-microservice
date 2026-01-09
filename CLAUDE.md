@@ -1,5 +1,9 @@
 # Claude Context for lemonpay-microservice
 
+## Critical rules
+
+**Ask questions**: If unclear about requirements, clarify before planning with AskUserQuestion.
+
 ## Package Manager Preference
 
 **Use `yarn` as the package manager** - do not use `npm`.

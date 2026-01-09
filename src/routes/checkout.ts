@@ -124,6 +124,7 @@ export async function checkoutRoutes(fastify: FastifyInstance) {
             receipt_url: '',
             ls_payload: null,
             metadata: checkoutData.metadata || {},
+            refunded_at: null,
           });
         } catch (error) {
           logger.error({ error }, 'Failed to create pending transaction');
