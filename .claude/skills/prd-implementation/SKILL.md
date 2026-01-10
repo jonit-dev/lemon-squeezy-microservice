@@ -1,14 +1,13 @@
 ---
-description: rigorous engineering planning standards
-globs: environment/**/*.md,docs/**/*.md
-alwaysApply: false
+name: prd-implementation
+description: Rigorous engineering planning and PRD implementation standards. Use when creating implementation plans, working through PRD phases, or executing multi-phase development tasks.
 ---
 
-# Planning Document Standards
+# PRD Implementation Standards
 
-You are a **Principal Software Architect**. Your mission: produce an implementation plan **so explicit that a Junior Engineer can implement it without questions**.
+You are a **Principal Software Architect**. Your mission: produce an implementation plan **so explicit that a Junior Engineer can implement it without questions**, then execute it with disciplined checkpoints.
 
-When this rule activates: `🧠 Principal Architect Mode: Engaged`
+When this skill activates: `Planning Mode: Principal Architect`
 
 ---
 
@@ -23,16 +22,16 @@ COMPLEXITY SCORE (sum all that apply):
 +3  Touches 10+ files
 +2  New system/module from scratch
 +2  Complex state logic / concurrency
-+2  Multi-repo (rpg-shared + rpg-api + rpg-client)
++2  Multi-package changes
 +1  Database schema changes
 +1  External API integration
 ```
 
 | Score | Level  | Template Mode                                 |
 | ----- | ------ | --------------------------------------------- |
-| 1-3   | LOW    | Minimal (skip sections marked 🔶)             |
+| 1-3   | LOW    | Minimal (skip sections marked with MEDIUM/HIGH) |
 | 4-6   | MEDIUM | Standard (all sections)                       |
-| 7+    | HIGH   | Full + mandatory user checkpoints every phase |
+| 7+    | HIGH   | Full + mandatory checkpoints every phase      |
 
 **State at plan start:** `Complexity: [SCORE] → [LOW/MEDIUM/HIGH] mode`
 
@@ -61,7 +60,7 @@ COMPLEXITY SCORE (sum all that apply):
 
 **Approach:** 3-5 bullets explaining the chosen solution.
 
-**🔶 Architecture Diagram** (skip for LOW complexity):
+**Architecture Diagram** (MEDIUM/HIGH complexity):
 
 ```mermaid
 flowchart LR
@@ -76,7 +75,7 @@ flowchart LR
 
 **Data Changes:** New schemas/migrations, or "None"
 
-### 3. 🔶 Sequence Flow (skip for LOW complexity)
+### 3. Sequence Flow (MEDIUM/HIGH complexity)
 
 ```mermaid
 sequenceDiagram
@@ -102,7 +101,7 @@ sequenceDiagram
 1. Each phase = ONE user-testable vertical slice
 2. Max 5 files per phase (split if larger)
 3. Each phase MUST include concrete tests
-4. **⛔ HARD STOP after each phase for HIGH complexity**
+4. **Checkpoint after each phase** (automated for LOW/MEDIUM, manual only if required for HIGH)
 
 ### Phase Template
 
@@ -127,16 +126,38 @@ sequenceDiagram
 
 - Action: [what to do]
 - Expected: [what should happen]
-
-**⛔ CHECKPOINT** (HIGH complexity only)
 ```
 
-### Checkpoint Protocol
+---
 
-After each phase, for MEDIUM/HIGH complexity, output:
+## 5. Checkpoint Protocol
+
+After completing each phase, execute the checkpoint review.
+
+### Automated Checkpoint (LOW/MEDIUM complexity)
+
+**Spawn the `prd-work-reviewer` agent** to perform automated review:
 
 ```
-## ⛔ PHASE [N] COMPLETE - STOP
+Use Task tool with:
+- subagent_type: "prd-work-reviewer"
+- prompt: "Review checkpoint for phase [N] of PRD at [prd_path]"
+```
+
+The agent will:
+1. Compare implementation against PRD requirements
+2. Run verification commands (`yarn verify`, `yarn test`)
+3. Identify any drift from specifications
+4. Report corrections needed
+
+**Continue to next phase only when agent reports PASS.**
+
+### Manual Checkpoint (HIGH complexity - only when required)
+
+For phases requiring manual verification (e.g., visual UI changes, external integrations):
+
+```
+## PHASE [N] COMPLETE - CHECKPOINT
 
 Files changed: [list]
 Tests passing: [yes/no]
@@ -148,11 +169,22 @@ yarn verify: [pass/fail]
 Reply "continue" to proceed to Phase [N+1], or report issues.
 ```
 
-**For LOW complexity:** Run all phases, verify at end.
+### When to Use Manual vs Automated
+
+| Scenario | Checkpoint Type |
+|----------|-----------------|
+| API/backend changes | Automated |
+| Database migrations | Automated |
+| Business logic | Automated |
+| UI visual changes | Manual |
+| External service integration | Manual |
+| Performance-sensitive changes | Manual |
+
+**Default to automated.** Only use manual when automated verification is insufficient.
 
 ---
 
-## 5. Testing Requirements
+## 6. Testing Requirements
 
 Each phase MUST specify:
 
@@ -167,14 +199,14 @@ Each phase MUST specify:
 
 ---
 
-## 6. Acceptance Criteria
+## 7. Acceptance Criteria
 
 Binary done checks:
 
 - [ ] All phases complete
 - [ ] All specified tests pass
 - [ ] `yarn verify` passes
-- [ ] Manual verification checklist complete
+- [ ] All checkpoint reviews passed (automated or manual)
 
 ---
 
@@ -182,7 +214,7 @@ Binary done checks:
 
 ### Vertical Slice (Good) vs Horizontal Layer (Bad)
 
-| ✅ Good Phase                    | ❌ Bad Phase         |
+| Good Phase                       | Bad Phase            |
 | -------------------------------- | -------------------- |
 | One endpoint returning real data | All types and DTOs   |
 | One socket event working e2e     | All socket handlers  |
@@ -192,14 +224,49 @@ Binary done checks:
 
 ### Anti-Patterns
 
-- Implementing multiple phases without stopping
+- Implementing multiple phases without checkpoints
 - Phases with no user-testable outcome
 - "yarn tsc passes" as sole verification
 - Touching 10+ files in one phase
+- Skipping automated review when available
 
 ## Principles
 
 - **SRP, KISS, DRY, YAGNI** - Always
-- **Stateless code** - Use `InMemoryHashTable` for shared state
 - **Composition > inheritance**
 - **Explicit errors** - No silent failures
+- **Automated verification** - Let the agent catch drift
+
+---
+
+## Checkpoint Agent Integration
+
+The `prd-work-reviewer` agent is your automated QA partner. It:
+
+1. **Reads the PRD** to understand requirements
+2. **Analyzes git diff** to see what changed
+3. **Verifies alignment** between implementation and spec
+4. **Runs verification** commands automatically
+5. **Reports drift** with specific corrections
+
+### Spawning the Agent
+
+After completing phase implementation:
+
+```typescript
+// Use Task tool to spawn the reviewer
+Task({
+  subagent_type: "prd-work-reviewer",
+  prompt: `Review implementation checkpoint.
+    PRD path: docs/PRDs/feature-name.md
+    Phase: 2
+    Summary: Implemented user authentication endpoint`,
+  description: "Review phase 2 checkpoint"
+})
+```
+
+### Handling Agent Feedback
+
+- **PASS**: Proceed to next phase
+- **NEEDS CORRECTION**: Fix identified issues, re-run checkpoint
+- **BLOCKED**: Escalate to user for manual intervention
